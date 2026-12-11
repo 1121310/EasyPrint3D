@@ -1,0 +1,9 @@
+[Unit]
+Description=EasyPrint 3D: vigila la carpeta de archivos de clientes
+
+[Path]
+PathChanged=/srv/adjuntos/entrada
+MakeDirectory=yes
+
+[Install]
+WantedBy=multi-user.target
