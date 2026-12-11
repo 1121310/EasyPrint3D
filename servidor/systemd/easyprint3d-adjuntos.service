@@ -1,0 +1,30 @@
+[Unit]
+Description=EasyPrint 3D: revisa archivos de clientes con el filtro antimalware
+
+[Service]
+Type=oneshot
+User=easyprint
+Group=easyprint-adjuntos
+ExecStart=/opt/easyprint3d/revisar-adjuntos.sh
+Nice=10
+# ClamAV carga ~1,2 GB de firmas: se le pone techo para que la página siga respondiendo
+MemoryHigh=600M
+MemoryMax=1900M
+IOSchedulingClass=idle
+TimeoutStartSec=900
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+ReadWritePaths=/srv/adjuntos /var/log/easyprint3d
+ReadOnlyPaths=/var/lib/clamav

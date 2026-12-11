@@ -1,0 +1,30 @@
+[Unit]
+Description=EasyPrint 3D: publica la última versión de GitHub si pasa las pruebas
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=easyprint
+Group=easyprint
+ExecStart=/opt/easyprint3d/publicar.sh
+Nice=10
+TimeoutStartSec=600
+# Encierro: solo puede escribir en sus carpetas
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/easyprint3d /var/www/easyprint3d /var/log/easyprint3d
