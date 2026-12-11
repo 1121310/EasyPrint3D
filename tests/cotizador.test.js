@@ -58,8 +58,8 @@ test('aplica descuento por cantidad', () => {
   assert.ok(r.ahorro > 0);
 });
 
-test('el envío depende de la zona', () => {
-  const zonas = ['recoger', 'bogota', 'centro', 'nacional', 'especial'].map((z) => P.calcular({ ...base, zona: z }, C).envio);
+test('el envío depende de la zona en Bogotá', () => {
+  const zonas = ['recoger', 'bogota', 'express'].map((z) => P.calcular({ ...base, zona: z }, C).envio);
   assert.equal(zonas[0], 0);
   for (let i = 1; i < zonas.length; i++) assert.ok(zonas[i] > zonas[i - 1]);
 });

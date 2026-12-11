@@ -56,15 +56,21 @@
       { desde: 5,  porcentaje: 0.05 }
     ],
 
-    // Envíos nacionales por zona. kgExtra se cobra por cada kg sobre el primero.
+    // Envíos por zona. kgExtra se cobra por cada kg sobre el primero.
+    // publico: true  → el precio se muestra en la página y se suma en el cotizador.
+    // publico: false → "en espera": se muestra "Por confirmar" y lo cotizas tú por correo.
+    //                  Cuando tengas tarifas, pon tus valores y cambia a true.
     zonasEnvio: {
-      recoger: { nombre: 'Recoger en Bogotá',       base: 0,     kgExtra: 0,    dias: 'Coordinamos punto y hora' },
-      express: { nombre: 'Bogotá express',          base: 16000, kgExtra: 2000, dias: 'El mismo día si la pieza está lista antes de las 12 m.' },
-      bogota:  { nombre: 'Bogotá D.C.',             base: 9000,  kgExtra: 2000, dias: '1 a 2 días hábiles' },
-      centro:  { nombre: 'Zona centro',             base: 14000, kgExtra: 3000, dias: '2 a 3 días hábiles' },
-      nacional:{ nombre: 'Ciudades principales',    base: 18000, kgExtra: 4000, dias: '3 a 5 días hábiles' },
-      especial:{ nombre: 'Destinos de difícil acceso', base: 32000, kgExtra: 7000, dias: '5 a 10 días hábiles' }
+      recoger: { nombre: 'Recoger en Bogotá',       publico: true,  base: 0,     kgExtra: 0,    dias: 'Coordinamos punto y hora' },
+      express: { nombre: 'Bogotá express',          publico: true,  base: 16000, kgExtra: 2000, dias: 'Sale hacia tu casa apenas la pieza esté lista' },
+      bogota:  { nombre: 'Bogotá D.C.',             publico: true,  base: 9000,  kgExtra: 2000, dias: '1 a 2 días hábiles después de terminada' },
+      centro:  { nombre: 'Zona centro',             publico: false, base: 0, kgExtra: 0, dias: '' },
+      nacional:{ nombre: 'Ciudades principales',    publico: false, base: 0, kgExtra: 0, dias: '' },
+      especial:{ nombre: 'Destinos de difícil acceso', publico: false, base: 0, kgExtra: 0, dias: '' }
     },
+
+    // Punto de salida de los envíos en Bogotá (se dibuja en el mapa de rutas)
+    origenRutas: { nombre: 'Estación Universidades', carrera: 3, calle: 19 },
 
     departamentos: {
       'Bogotá D.C.': 'bogota',

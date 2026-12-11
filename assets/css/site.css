@@ -436,33 +436,96 @@ p { margin: 0; }
 @media (max-width: 900px) { .consejos { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .consejos { grid-template-columns: 1fr; } }
 
-/* Bogotá express */
-.express { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 2rem; align-items: center;
-  background: var(--tinta); color: var(--placa); border-radius: var(--radio-m); padding: clamp(1.4rem, 4vw, 2.5rem); margin-bottom: 1.5rem; overflow: hidden; }
-.express h3 { font-size: clamp(1.8rem, 3.5vw, 2.6rem); font-stretch: 125%; color: var(--papel); margin-bottom: .8rem; }
-.express p { color: #C3CBD3; max-width: 40ch; }
-.express__precio { margin: 1.2rem 0 1.5rem; }
-.express__precio span { color: var(--ambar); font-size: 1.6rem; font-weight: 850; font-stretch: 115%; }
-.ruta { width: 100%; height: auto; }
-.ruta__calles path { fill: none; stroke: #2A323B; stroke-width: 1.5; }
-.ruta__avenidas path { fill: none; stroke: #3A444F; stroke-width: 6; }
-.ruta__cerros { fill: #222A31; }
-.ruta__etiqueta, .ruta__pin text { font: 600 13px 'Archivo', sans-serif; fill: #8F99A3; }
-.ruta__pin text { fill: var(--papel); }
-.ruta__pin circle { fill: var(--papel); stroke: var(--tinta); stroke-width: 3; }
-.ruta__pin--destino circle { fill: var(--ambar); }
-.ruta__onda { fill: none !important; stroke: var(--ambar) !important; stroke-width: 2 !important; transform-box: fill-box; transform-origin: center; opacity: 0; }
-.ruta__camino-fondo { fill: none; stroke: #4A535C; stroke-width: 4; stroke-dasharray: 2 8; stroke-linecap: round; }
-.ruta__camino { fill: none; stroke: var(--ambar); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
-.ruta__paquete rect { fill: var(--cobalto); stroke: var(--papel); stroke-width: 2; }
-.ruta__paquete path { fill: none; stroke: var(--papel); stroke-width: 1.5; }
+/* Bogotá express: mapa con ruta */
+.express { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(1.5rem, 3vw, 2.5rem); align-items: stretch;
+  background: var(--tinta); color: var(--placa); border-radius: var(--radio-m); padding: clamp(1.2rem, 3vw, 2rem); margin-bottom: 1.5rem; overflow: hidden; }
+.express__texto { display: flex; flex-direction: column; gap: 1rem; padding: clamp(.2rem, 1.5vw, 1rem) 0; }
+.express h3 { font-size: clamp(1.8rem, 3.5vw, 2.6rem); font-stretch: 125%; color: var(--papel); }
+.express p { color: #C3CBD3; max-width: 44ch; }
+.ruta-form label { display: block; font-weight: 600; color: var(--papel); margin-bottom: .4rem; }
+.ruta-form input { width: 100%; font: inherit; font-size: 1.1rem; padding: .75rem .9rem; border-radius: var(--radio-s);
+  border: 1px solid #4A535C; background: #1E252D; color: var(--papel); }
+.ruta-form input::placeholder { color: #737E89; }
+.ruta-form input:focus-visible { outline: 3px solid var(--ambar); outline-offset: 1px; }
+.ruta-form input[aria-invalid="true"] { border-color: #FF8A80; }
+.ruta-form .campo__error { color: #FF8A80; }
+.ruta-ejemplos { margin-top: .7rem; font-size: var(--t-peq); color: #8F99A3 !important; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.chip { font: inherit; font-size: .85rem; padding: .3rem .7rem; border-radius: 999px; border: 1px solid #4A535C; background: transparent; color: var(--placa); cursor: pointer; }
+.chip:hover { border-color: var(--ambar); color: var(--ambar); }
+
+.ruta-resultado { border-top: 1px solid #2F3741; padding-top: 1rem; }
+.ruta-resultado__destino { color: #8F99A3 !important; font-size: var(--t-peq); }
+.ruta-resultado__km { font-size: clamp(2.6rem, 5vw, 3.6rem); font-weight: 850; font-stretch: 125%; line-height: 1; color: var(--ambar) !important; margin: .2rem 0 .4rem; font-variant-numeric: tabular-nums; }
+.ruta-resultado__km output { font: inherit; }
+.ruta-resultado__vias { font-size: var(--t-peq); }
+.ruta-precios { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: 1rem 0; }
+.ruta-precios div { border: 1px solid #2F3741; border-radius: var(--radio-s); padding: .7rem .8rem; }
+.ruta-precios dt { font-size: var(--t-peq); color: #8F99A3; }
+.ruta-precios dd { margin: 0; }
+.ruta-precios strong { display: block; font-size: 1.3rem; font-stretch: 112%; color: var(--papel); }
+.ruta-precios span { display: block; font-size: .8rem; color: #8F99A3; line-height: 1.35; margin-top: .2rem; }
+.ruta-resultado__acciones { display: flex; flex-wrap: wrap; gap: .6rem; }
+.boton--borde-claro { background: transparent; color: var(--placa); border-color: #59636E; }
+.boton--borde-claro:hover { background: var(--placa); color: var(--tinta); border-color: var(--placa); }
+.express__privado { margin-top: auto; font-size: .8rem; color: #737E89 !important; }
 @media (prefers-reduced-motion: no-preference) {
-  .ruta__camino { animation: trazar 4.5s linear infinite; }
-  .ruta__onda { animation: onda 4.5s ease-out infinite; }
+  .ruta-resultado.aparece > * { animation: subir .5s cubic-bezier(.2, .8, .2, 1) both; }
+  .ruta-resultado.aparece > :nth-child(2) { animation-delay: .06s; }
+  .ruta-resultado.aparece > :nth-child(3) { animation-delay: .12s; }
+  .ruta-resultado.aparece > :nth-child(4) { animation-delay: .18s; }
+  .ruta-resultado.aparece > :nth-child(5) { animation-delay: .24s; }
 }
-@keyframes trazar { 0% { stroke-dashoffset: 100; } 80%, 100% { stroke-dashoffset: 0; } }
-@keyframes onda { 0%, 78% { opacity: 0; transform: scale(1); } 82% { opacity: 1; } 100% { opacity: 0; transform: scale(3.2); } }
-@media (max-width: 820px) { .express { grid-template-columns: 1fr; } }
+@keyframes subir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.mapa-caja { position: relative; border-radius: var(--radio-s); overflow: hidden; background: #10151A; min-height: clamp(440px, 62vh, 620px); }
+.mapa { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.mapa__ciudad { fill: #1A2128; stroke: #2B343E; stroke-width: 2; }
+.mapa__cerros { fill: #16231C; }
+.mapa__curva { fill: none; stroke: #20332A; stroke-width: 1; }
+.mapa__rio { fill: none; stroke: #2B5C8A; stroke-width: 2.5; stroke-linecap: round; opacity: .8; }
+.mapa__calles path { fill: none; stroke: #222A32; stroke-width: .7; }
+.mapa__avenidas path { fill: none; stroke: #34404B; stroke-width: 1.6; transition: stroke .4s; }
+.mapa__avenidas path.rapida { stroke: #45525F; stroke-width: 2.6; }
+.mapa.con-ruta .mapa__avenidas path { stroke: #2C3640; }
+.mapa__etiquetas text { font-family: 'Archivo', sans-serif; font-weight: 600; fill: #6E7A86; letter-spacing: .02em; }
+.mapa__etiqueta-cerros { fill: #3F6A52 !important; }
+.mapa__etiqueta-rio { fill: #3C6E9C !important; }
+.mapa__ruta-fondo { fill: none; stroke: #59636E; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .4s; }
+.mapa__ruta-fondo.visible { opacity: .9; }
+.mapa__ruta-brillo { fill: none; stroke: var(--ambar); stroke-linecap: round; stroke-linejoin: round; opacity: .22; }
+.mapa__ruta-linea { fill: none; stroke: var(--ambar); stroke-linecap: round; stroke-linejoin: round; }
+.mapa__origen rect { fill: var(--cobalto); stroke: var(--papel); stroke-width: 2; }
+.mapa__origen-letra { font: 800 11px 'Archivo', sans-serif; fill: var(--papel); }
+.mapa__nombre { font: 700 12px 'Archivo', sans-serif; fill: var(--papel); paint-order: stroke; stroke: #10151A; stroke-width: 4px; stroke-linejoin: round; }
+.mapa__onda { fill: none; stroke: var(--cobalto); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.mapa__paquete rect { fill: var(--papel); stroke: var(--tinta); stroke-width: 1.5; }
+.mapa__paquete-cinta { fill: none; stroke: var(--ambar); stroke-width: 2; }
+.mapa__paquete-halo { fill: var(--ambar); opacity: .25; }
+.mapa__pin-cuerpo path { fill: var(--ambar); stroke: var(--tinta); stroke-width: 1.5; }
+.mapa__pin-centro { fill: var(--tinta); }
+.mapa__llegada { fill: none; stroke: var(--ambar); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .mapa__onda { animation: onda-origen 2.4s ease-out infinite; }
+  .mapa__onda--2 { animation-delay: 1.2s; }
+  .mapa__paquete-halo { animation: halo .9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .mapa__pin.llego .mapa__pin-cuerpo { animation: caer .7s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: 50% 100%; }
+  .mapa__pin.llego .mapa__llegada { animation: llegada 1.6s ease-out .35s 2 both; }
+  .mapa__pin.llego .mapa__llegada--2 { animation-delay: .75s; }
+}
+@keyframes onda-origen { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(3.4); } }
+@keyframes halo { from { transform: scale(.8); opacity: .15; } to { transform: scale(1.25); opacity: .35; } }
+@keyframes caer { 0% { transform: translateY(-34px) scale(.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes llegada { 0% { opacity: .95; transform: scale(1); } 100% { opacity: 0; transform: scale(4.5); } }
+@media (max-width: 900px) {
+  .express { grid-template-columns: 1fr; }
+  .mapa-caja { min-height: 440px; scroll-margin-top: 80px; }
+}
+
+.express .mapa__insignia { position: absolute; z-index: 2; left: .8rem; bottom: .8rem; margin: 0; padding: .45rem .8rem; border-radius: 999px;
+  background: var(--ambar); color: var(--tinta); font-weight: 800; font-size: .9rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) { .mapa__insignia.aparece { animation: subir .5s cubic-bezier(.2, .8, .2, 1) both; } }
+
+.zona[data-espera="true"] .zona__precio { color: #8F99A3; font-size: 1.25rem; }
 
 /* Volumen */
 .volumen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: end; }
