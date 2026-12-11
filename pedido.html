@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <title>Ver mi pedido | EasyPrint 3D</title>
+  <meta name="description" content="Consulta en qué va tu pedido de impresión 3D con el código que te enviamos por correo.">
+  <meta name="theme-color" content="#E8EBEE">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/seguridad.js"></script>
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/pedido-codigo.js" defer></script>
+  <script src="assets/js/pedido.js" defer></script>
+</head>
+<body>
+  <a class="salto" href="#consulta">Saltar a la consulta</a>
+
+  <header class="barra">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
+        <img src="assets/img/logo.png" alt="" width="30" height="36">
+        <span>EasyPrint 3D</span>
+      </a>
+      <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+      <ul class="menu" id="menu">
+        <li><a href="index.html#materiales">Materiales</a></li>
+        <li><a href="index.html#guia">Prepara tu archivo</a></li>
+        <li><a href="index.html#envios">Envíos</a></li>
+        <li><a href="pedido.html" aria-current="page">Ver mi pedido</a></li>
+        <li><a class="boton boton--peq" href="cotizar.html">Cotizar</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <main>
+    <div class="cotizador-cabeza">
+      <div class="contenedor">
+        <h1>Ver mi pedido</h1>
+        <p>Escribe el código que te llegó al correo cuando enviaste tu cotización. Empieza por EP, por ejemplo EP-7KM3Q-X9TWA.</p>
+      </div>
+    </div>
+
+    <div class="contenedor rastreo">
+      <form class="rastreo__form" id="consulta" novalidate>
+        <div class="campo">
+          <label for="codigo">Código de pedido</label>
+          <div class="rastreo__fila">
+            <input type="text" id="codigo" name="codigo" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EP-XXXXX-XXXXX" aria-describedby="codigo-error codigo-pista">
+            <button class="boton" type="submit" id="buscar">Ver estado</button>
+          </div>
+          <span class="campo__error" id="codigo-error" role="alert"></span>
+          <span class="campo__pista" id="codigo-pista">¿No lo encuentras? Busca en tu correo "EasyPrint" o escríbenos por <a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">Instagram</a>.</span>
+        </div>
+      </form>
+
+      <section class="estado" id="estado" aria-live="polite" hidden>
+        <div class="estado__cabeza">
+          <p class="estado__codigo" id="estado-codigo"></p>
+          <h2 id="estado-titulo"></h2>
+          <p id="estado-texto"></p>
+          <div class="estado__barra" role="progressbar" aria-label="Avance del pedido" aria-valuemin="0" aria-valuemax="100" id="estado-progreso"><span id="estado-relleno"></span></div>
+        </div>
+        <ol class="linea" id="linea"></ol>
+        <div class="guia" id="guia" hidden>
+          <div>
+            <p class="guia__titulo">Guía de envío</p>
+            <p><span id="guia-transportadora"></span>: <strong id="guia-numero"></strong></p>
+          </div>
+          <div class="guia__acciones">
+            <button class="boton boton--borde boton--peq" type="button" id="guia-copiar">Copiar guía</button>
+            <a class="boton boton--peq" id="guia-enlace" href="#" target="_blank" rel="noopener noreferrer">Rastrear en la transportadora</a>
+          </div>
+        </div>
+        <p class="estado__nota" id="estado-nota" hidden></p>
+      </section>
+
+      <aside class="rastreo__ayuda">
+        <h2>¿Cada cuánto se actualiza?</h2>
+        <p>Cambiamos el estado cada vez que tu pedido avanza: al confirmar el pago, al empezar a imprimir, al revisar la pieza y al entregarla a la transportadora.</p>
+        <p>¿Quieres ver cómo se ve? Prueba con el código <button type="button" class="enlace" id="ejemplo">EP-PRUEB-A3D3D</button>.</p>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <p class="pie__legal">© <span data-anio>2026</span> EasyPrint3D S.A.S. El código de tu pedido no se guarda en esta página ni se envía a terceros.</p>
+    </div>
+  </footer>
+</body>
+</html>

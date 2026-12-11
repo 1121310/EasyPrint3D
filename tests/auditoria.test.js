@@ -32,6 +32,7 @@ for (const archivo of HTML) {
     const m = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);
     assert.ok(m, 'falta la CSP');
     const csp = m[1];
+    assert.match(csp, /connect-src '(none|self)';/, 'connect-src debe ser none o self');
     for (const d of ["default-src 'none'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-src 'none'"]) {
       assert.ok(csp.includes(d), 'falta ' + d);
     }
@@ -40,11 +41,11 @@ for (const archivo of HTML) {
   });
 
   test(`${nombre}: política de referer`, () => {
-    assert.match(html, /<meta name="referrer" content="strict-origin-when-cross-origin">/);
+    assert.match(html, /<meta name="referrer" content="(strict-origin-when-cross-origin|no-referrer)">/);
   });
 
   test(`${nombre}: carga la protección anti-iframes`, () => {
-    assert.match(html, /<script src="assets\/js\/seguridad\.js"><\/script>/);
+    assert.match(html, /<script src="(\.\.\/)?assets\/js\/seguridad\.js"><\/script>/);
   });
 
   test(`${nombre}: sin scripts ni estilos en línea`, () => {
@@ -78,6 +79,10 @@ for (const archivo of HTML) {
   test(`${nombre}: formularios solo hacia FormSubmit y con trampa anti-bots`, () => {
     for (const [form] of html.matchAll(/<form\b[^>]*>/gi)) {
       const accion = (form.match(/action="([^"]*)"/) || [])[1];
+      if (accion === undefined) { // formulario que solo usa JavaScript: no puede enviar a ningún lado
+        assert.match(form, /novalidate/);
+        continue;
+      }
       assert.match(accion, /^https:\/\/formsubmit\.co\//, 'acción no permitida: ' + accion);
       assert.match(form, /method="POST"/);
       assert.match(html, /name="_honey"/);

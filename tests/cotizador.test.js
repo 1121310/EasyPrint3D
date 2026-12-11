@@ -79,3 +79,16 @@ test('detecta piezas que no caben en la impresora', () => {
   assert.equal(P.cabeEnImpresora({ x: 200, y: 100, z: 240 }, C), true);
   assert.equal(P.cabeEnImpresora({ x: 300, y: 100, z: 100 }, C), false);
 });
+
+test('el STL devuelve la geometría para el visor cuando se pide', () => {
+  const r = analizarSTL(cuboSTL(20), true);
+  assert.equal(r.vertices.length, 12 * 9);
+  assert.deepEqual(r.min, [0, 0, 0]);
+  assert.equal(analizarSTL(cuboSTL(20)).vertices, null);
+});
+
+test('envío express en Bogotá cuesta más que el estándar', () => {
+  const normal = P.calcular({ ...base, zona: 'bogota' }, C).envio;
+  const express = P.calcular({ ...base, zona: 'express' }, C).envio;
+  assert.ok(express > normal);
+});

@@ -10,7 +10,9 @@ Es un sitio 100 % estático (HTML, CSS y JavaScript), alojado gratis en GitHub P
 |---|---|
 | `index.html` | Inicio: materiales, cómo funciona, trabajos, envíos y preguntas frecuentes |
 | `cotizar.html` | Cotizador: lee el STL en el navegador, calcula precio y envío, y envía la solicitud |
-| `gracias.html` | Confirmación después de enviar |
+| `pedido.html` | Ver mi pedido: el cliente escribe su código y ve en qué etapa va, con la guía de envío |
+| `admin/pedidos.html` | Tu panel para cambiar el estado de los pedidos desde el celular (no guarda nada: prepara el archivo) |
+| `gracias.html` | Confirmación después de enviar, con el código de pedido |
 | `404.html` | Página de error de GitHub Pages |
 | `contacto.html`, `productos.html` | Redirigen a las páginas nuevas para que los enlaces viejos sigan funcionando |
 
@@ -22,8 +24,31 @@ Todo está en **`assets/js/config.js`**. Ahí editas:
 - Costos y tiempos de envío por zona (`zonasEnvio`) y la zona de cada departamento
 - Descuentos por cantidad
 - Tu WhatsApp (`whatsapp: '573001234567'`): si lo llenas, aparece el botón "Pedir por WhatsApp"
+- **Bogotá express** (`zonasEnvio.express`): precio y promesa de entrega el mismo día
 
 Las tablas de la página de inicio se generan desde ese archivo, así que los precios siempre coinciden con el cotizador.
+
+## Ver mi pedido: cómo actualizar un pedido
+
+Cada cotización trae un código (por ejemplo `EP-7KM3Q-X9TWA`) en el asunto del correo. El cliente lo recibe también en su correo de confirmación y en la página de gracias.
+
+**Desde el celular:** abre `https://1121310.github.io/EasyPrint3D/admin/pedidos.html`, escribe el código, elige el estado (y la guía cuando lo envíes), pulsa *Aplicar cambio* y luego *Copiar*. Pulsa *Abrir pedidos.json en GitHub*, borra todo, pega y guarda (*Commit changes*). En uno o dos minutos el cliente ve el cambio.
+
+**Desde el computador:**
+
+```bash
+node scripts/pedido.js estado EP-7KM3Q-X9TWA impresion
+node scripts/pedido.js estado EP-7KM3Q-X9TWA enviado --transportadora Servientrega --guia 123456789
+git commit -am "Actualiza pedidos" && git push
+```
+
+Estados: `recibido`, `confirmado`, `impresion`, `calidad`, `enviado`, `entregado`. Si el cliente recoge en Bogotá, agrega `--recoger` (o marca la casilla en el panel) y "Enviado" se muestra como "Listo para recoger".
+
+`pedidos.json` es público, pero no guarda los códigos ni datos personales: solo una huella SHA-256 de cada código, el estado, las fechas y la guía. Sin el código no se puede saber a qué pedido corresponde nada. El código de ejemplo `EP-PRUEB-A3D3D` sirve para mostrar cómo funciona; bórralo cuando quieras con `node scripts/pedido.js borrar EP-PRUEB-A3D3D`.
+
+## Visor 3D
+
+Cuando el cliente sube un STL, el cotizador lo muestra en 3D sobre la cama de la impresora, en el color elegido. Al acercarse se ven las líneas de capa reales de la calidad seleccionada. Es WebGL escrito a mano: no usa librerías ni servicios externos, y el archivo no sale del navegador.
 
 ## Antes de publicar: activa FormSubmit (una sola vez)
 
@@ -46,7 +71,7 @@ Las tablas de la página de inicio se generan desde ese archivo, así que los pr
 
 ### Pruebas automáticas
 
-`tests/` contiene 90 pruebas: 18 cargas de ataque reales contra cada campo, archivos maliciosos, límites anti-spam, el cálculo de precios y una auditoría que falla si alguien agrega en el futuro un script en línea, un `innerHTML`, un recurso externo o una clave. GitHub las ejecuta en cada cambio y cada lunes (pestaña **Actions**).
+`tests/` contiene 122 pruebas: 18 cargas de ataque reales contra cada campo, archivos maliciosos, límites anti-spam, el cálculo de precios, los códigos de pedido (y que `pedidos.json` nunca tenga datos personales) y una auditoría que falla si alguien agrega en el futuro un script en línea, un `innerHTML`, un recurso externo o una clave. GitHub las ejecuta en cada cambio y cada lunes (pestaña **Actions**).
 
 Para correrlas en tu computador (solo necesitas Node.js 18 o superior):
 

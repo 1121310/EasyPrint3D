@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Actualizar pedidos | EasyPrint 3D</title>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <script src="../assets/js/seguridad.js"></script>
+  <script src="../assets/js/pedido-codigo.js" defer></script>
+  <script src="../assets/js/admin-pedidos.js" defer></script>
+</head>
+<body>
+  <main class="contenedor admin">
+    <h1>Actualizar pedidos</h1>
+    <p class="admin__intro">Esta página no guarda nada por sí sola: prepara el archivo <code>pedidos.json</code> y tú lo subes a GitHub. Por eso no necesita contraseña ni servidor.</p>
+
+    <form id="admin" class="bloque" novalidate>
+      <div class="campos">
+        <div class="campo campo--ancho">
+          <label for="a-codigo">Código del pedido</label>
+          <div class="rastreo__fila">
+            <input type="text" id="a-codigo" maxlength="20" autocomplete="off" spellcheck="false" placeholder="EP-XXXXX-XXXXX">
+            <button class="boton boton--borde" type="button" id="a-generar">Crear código nuevo</button>
+          </div>
+          <span class="campo__pista">El código viene en el asunto del correo de cada cotización.</span>
+        </div>
+        <div class="campo">
+          <label for="a-estado">Nuevo estado</label>
+          <select id="a-estado">
+            <option value="recibido">Cotización recibida</option>
+            <option value="confirmado">Pago confirmado</option>
+            <option value="impresion">En impresión</option>
+            <option value="calidad">Control de calidad</option>
+            <option value="enviado">Enviado / listo para recoger</option>
+            <option value="entregado">Entregado</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="a-fecha">Fecha</label>
+          <input type="text" id="a-fecha" placeholder="AAAA-MM-DD" maxlength="10">
+        </div>
+        <div class="campo">
+          <label for="a-transportadora">Transportadora <span class="opcional">(al enviar)</span></label>
+          <select id="a-transportadora">
+            <option value="">Sin cambio</option>
+            <option>Servientrega</option><option>Interrapidísimo</option><option>Coordinadora</option>
+            <option>Envía</option><option>Deprisa</option><option>TCC</option><option>Mensajero propio</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="a-guia">Número de guía <span class="opcional">(opcional)</span></label>
+          <input type="text" id="a-guia" maxlength="40" inputmode="numeric">
+        </div>
+        <div class="campo campo--ancho">
+          <label for="a-nota">Nota para el cliente <span class="opcional">(opcional, visible para quien tenga el código)</span></label>
+          <input type="text" id="a-nota" maxlength="200">
+        </div>
+        <div class="campo campo--ancho">
+          <label class="casilla"><input type="checkbox" id="a-recoger"> El cliente recoge en Bogotá</label>
+        </div>
+      </div>
+      <p class="campo__error" id="a-error" role="alert"></p>
+      <button class="boton" type="submit">Aplicar cambio</button>
+    </form>
+
+    <section class="bloque">
+      <h2 class="admin__h2">Archivo listo para subir</h2>
+      <p class="campo__pista" id="a-resumen">Cargando pedidos.json…</p>
+      <ol class="admin__pasos">
+        <li>Aplica todos los cambios del día.</li>
+        <li>Pulsa <strong>Copiar</strong>.</li>
+        <li>Abre el archivo en GitHub, borra todo, pega y pulsa <strong>Commit changes</strong>. En uno o dos minutos el cliente ve el estado nuevo.</li>
+      </ol>
+      <textarea id="a-json" class="admin__json" rows="10" readonly aria-label="Contenido de pedidos.json"></textarea>
+      <div class="admin__acciones">
+        <button class="boton" type="button" id="a-copiar">Copiar</button>
+        <a class="boton boton--borde" id="a-descargar" href="#" download="pedidos.json">Descargar</a>
+        <a class="boton boton--borde" href="https://github.com/1121310/EasyPrint3D/edit/main/pedidos.json" target="_blank" rel="noopener noreferrer">Abrir pedidos.json en GitHub</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

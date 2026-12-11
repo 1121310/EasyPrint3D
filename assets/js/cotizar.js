@@ -26,7 +26,10 @@
       contenedor.appendChild(lab);
     });
   }
-  tarjetas($('opciones-material'), 'material', C.materiales, function (m) { return m.uso; }, 'pla');
+  // Permite llegar con un material ya elegido: cotizar.html?material=petg (solo valores de la lista)
+  var pedidoMat = new URLSearchParams(location.search).get('material');
+  if (!S.validar.opcion(pedidoMat, C.materiales).ok) pedidoMat = 'pla';
+  tarjetas($('opciones-material'), 'material', C.materiales, function (m) { return m.uso; }, pedidoMat);
   tarjetas($('opciones-calidad'), 'calidad', C.calidades, function (c) { return 'Capa de ' + c.capa.toFixed(2).replace('.', ',') + ' mm'; }, 'estandar');
 
   Object.keys(C.acabados).forEach(function (k) {
@@ -35,7 +38,8 @@
   });
 
   var selDepto = $('departamento');
-  selDepto.appendChild(el('option', { value: '__recoger' }, 'Recoger en Bogotá (sin costo)'));
+  selDepto.appendChild(el('option', { value: 'Bogotá D.C. (express)' }, 'Bogotá express: entrega el mismo día'));
+  selDepto.appendChild(el('option', { value: 'Recoger en Bogotá' }, 'Recoger en Bogotá (sin costo)'));
   Object.keys(C.departamentos).sort(function (a, b) { return a.localeCompare(b, 'es'); }).forEach(function (d) {
     selDepto.appendChild(el('option', { value: d }, d));
   });
@@ -47,7 +51,8 @@
   function radio(nombre) { var r = form.querySelector('input[name="' + nombre + '"]:checked'); return r ? r.value : ''; }
   function zonaActual() {
     var d = selDepto.value;
-    if (d === '__recoger') return 'recoger';
+    if (d === 'Recoger en Bogotá') return 'recoger';
+    if (d === 'Bogotá D.C. (express)') return 'express';
     return C.departamentos[d] || 'nacional';
   }
   function medidas() { return { x: Number($('largo').value), y: Number($('ancho').value), z: Number($('alto').value) }; }
@@ -128,7 +133,7 @@
       'Relleno: ' + $('relleno').value + ' %',
       'Cantidad: ' + $('cantidad').value,
       'Acabado: ' + C.acabados[$('acabado').value].nombre,
-      'Destino: ' + (selDepto.value === '__recoger' ? 'Recoger en Bogotá' : (selDepto.value || 'sin elegir')),
+      'Destino: ' + (selDepto.value === 'Recoger en Bogotá' ? 'Recoger en Bogotá' : selDepto.value === 'Bogotá D.C. (express)' ? 'Bogotá express' : (selDepto.value || 'sin elegir')),
       'Total estimado: ' + $('total').textContent
     ];
     return lineas.join('\n');
@@ -140,6 +145,25 @@
     a.hidden = false;
     a.href = 'https://wa.me/' + C.negocio.whatsapp + '?text=' + encodeURIComponent(textoResumen());
   }
+
+  // ---------- Visor 3D ----------
+  var COLORES = { Negro: '#2B2F33', Blanco: '#ECECEA', Gris: '#8A9199', Rojo: '#C8302C', Azul: '#2852C8', Verde: '#2E8B57', Amarillo: '#E8B517' };
+  var visor = null;
+  function colorVisor() { return COLORES[$('color').value] || '#7A8796'; }
+  function mostrarVisor(a) {
+    if (!window.EPVisor || !a.vertices || a.triangulos > 1500000) { $('visor').hidden = true; return; }
+    $('visor').hidden = false;
+    if (!visor) visor = window.EPVisor.crear($('visor-lienzo'));
+    if (!visor) { $('visor').hidden = true; return; }
+    visor.color(colorVisor());
+    visor.capa(C.calidades[radio('calidad')].capa);
+    visor.cargar(a.vertices, a.min, a.max);
+    a.vertices = null; // libera memoria
+  }
+  $('color').addEventListener('change', function () { if (visor) visor.color(colorVisor()); });
+  form.addEventListener('change', function (e) {
+    if (visor && e.target.name === 'calidad') visor.capa(C.calidades[e.target.value].capa);
+  });
 
   // ---------- Archivo ----------
   var zona = $('zona-archivo'), info = $('archivo-info'), entrada = $('archivo');
@@ -158,6 +182,7 @@
 
   function procesarArchivo(archivo) {
     stl = null; archivoValido = true;
+    $('visor').hidden = true;
     if (!archivo) { info.hidden = true; recalcular(); return; }
     archivo.arrayBuffer().then(function (buf) {
       var v = S.validarArchivo(archivo.name, new Uint8Array(buf));
@@ -170,7 +195,7 @@
       }
       if (/\.stl$/i.test(archivo.name) && STL) {
         try {
-          var a = STL.analizarSTL(buf);
+          var a = STL.analizarSTL(buf, true);
           var mm = a.medidasMm;
           if (Math.max(mm.x, mm.y, mm.z) < 2) {
             mostrarInfo('aviso', v.valor + ': el modelo mide menos de 2 mm. Puede estar en metros o pulgadas; escribe las medidas reales abajo.');
@@ -184,6 +209,7 @@
             ];
             var cabe = P.cabeEnImpresora(mm, C);
             mostrarInfo(cabe ? 'ok' : 'aviso', cabe ? v.valor + ' listo' : v.valor + ': supera el tamaño máximo, lo imprimiremos en partes', datos);
+            mostrarVisor(a);
           }
         } catch (e) {
           mostrarInfo('aviso', v.valor + ': no pudimos leer el volumen (' + e.message + '). Escribe las medidas abajo.');
@@ -212,9 +238,9 @@
   form.addEventListener('input', recalcular);
   form.addEventListener('change', function (e) {
     if (e.target === selDepto) {
-      var recoger = selDepto.value === '__recoger';
+      var recoger = selDepto.value === 'Recoger en Bogotá';
       $('caja-direccion').hidden = recoger;
-      if (recoger) $('ciudad').value = 'Bogotá';
+      if (recoger || selDepto.value === 'Bogotá D.C. (express)' || selDepto.value === 'Bogotá D.C.') $('ciudad').value = 'Bogotá';
     }
     recalcular();
   });
@@ -241,8 +267,9 @@
       else errores.push(id);
     }
 
-    var recoger = selDepto.value === '__recoger';
-    revisar('departamento', recoger ? { ok: true, valor: '__recoger' } : S.validar.opcion(selDepto.value, C.departamentos));
+    var recoger = selDepto.value === 'Recoger en Bogotá';
+    var especial = recoger || selDepto.value === 'Bogotá D.C. (express)';
+    revisar('departamento', especial ? { ok: true, valor: selDepto.value } : S.validar.opcion(selDepto.value, C.departamentos));
     revisar('ciudad', S.validar.ciudad($('ciudad').value));
     revisar('direccion', S.validar.direccion($('direccion').value, !recoger));
     revisar('nombre', S.validar.nombre($('nombre').value));
@@ -272,6 +299,15 @@
       aviso.textContent = permiso.error;
       return;
     }
+
+    // Código de pedido: el cliente lo recibe por correo y lo usa en "Ver mi pedido"
+    var codigo = window.EPPedido.generar();
+    var urlPedido = new URL('pedido.html', location.href).href;
+    $('campo-codigo').value = codigo;
+    form.querySelector('input[name="_subject"]').value = 'Cotización ' + codigo + ' - ' + $('total').textContent;
+    $('campo-autorespuesta').value = 'Recibimos tu cotización. Tu código de pedido es ' + codigo +
+      '. Con él puedes ver en qué va tu pedido en ' + urlPedido + ' . Te escribiremos pronto con el valor final.';
+    try { sessionStorage.setItem('ep3d_codigo', codigo); } catch (err) { /* sin almacenamiento */ }
 
     $('campo-precio').value = $('total').textContent;
     $('campo-detalle').value = S.neutralizarFormula(textoResumen());

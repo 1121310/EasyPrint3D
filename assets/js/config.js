@@ -59,6 +59,7 @@
     // Envíos nacionales por zona. kgExtra se cobra por cada kg sobre el primero.
     zonasEnvio: {
       recoger: { nombre: 'Recoger en Bogotá',       base: 0,     kgExtra: 0,    dias: 'Coordinamos punto y hora' },
+      express: { nombre: 'Bogotá express',          base: 16000, kgExtra: 2000, dias: 'El mismo día si la pieza está lista antes de las 12 m.' },
       bogota:  { nombre: 'Bogotá D.C.',             base: 9000,  kgExtra: 2000, dias: '1 a 2 días hábiles' },
       centro:  { nombre: 'Zona centro',             base: 14000, kgExtra: 3000, dias: '2 a 3 días hábiles' },
       nacional:{ nombre: 'Ciudades principales',    base: 18000, kgExtra: 4000, dias: '3 a 5 días hábiles' },
