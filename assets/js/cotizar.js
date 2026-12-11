@@ -38,11 +38,22 @@
   });
 
   var selDepto = $('departamento');
-  selDepto.appendChild(el('option', { value: 'Bogotá D.C. (express)' }, 'Bogotá express: entrega el mismo día'));
+  selDepto.appendChild(el('option', { value: 'Bogotá D.C. (express)' }, 'Bogotá express: sale apenas esté lista'));
   selDepto.appendChild(el('option', { value: 'Recoger en Bogotá' }, 'Recoger en Bogotá (sin costo)'));
   Object.keys(C.departamentos).sort(function (a, b) { return a.localeCompare(b, 'es'); }).forEach(function (d) {
     selDepto.appendChild(el('option', { value: d }, d));
   });
+
+  // Si la persona trazó su ruta en el mapa de Bogotá, llega con la dirección lista
+  try {
+    var dirMapa = sessionStorage.getItem('ep3d_direccion');
+    var dirOk = dirMapa && S.validar.direccion(dirMapa, true);
+    if (dirOk && dirOk.ok) {
+      selDepto.value = 'Bogotá D.C.';
+      $('ciudad').value = 'Bogotá';
+      $('direccion').value = dirOk.valor;
+    }
+  } catch (e) { /* sin almacenamiento */ }
 
   // Dirección de regreso tras enviar (FormSubmit exige URL completa)
   $('campo-next').value = new URL('gracias.html', window.location.href).href;
@@ -107,11 +118,15 @@
     if (r.descuento) fila(dl, 'Descuento por cantidad', '−' + pesos(r.ahorro) + ' (' + Math.round(r.descuento * 100) + ' %)');
     if (r.ajusteMinimo) fila(dl, 'Ajuste a pedido mínimo', pesos(r.ajusteMinimo));
     fila(dl, 'Impresión', pesos(r.impresion));
-    fila(dl, 'Envío', selDepto.value ? (r.envio ? pesos(r.envio) : 'Sin costo') : 'Elige departamento');
+    fila(dl, 'Envío', !selDepto.value ? 'Elige departamento'
+      : r.envioPorConfirmar ? 'Por confirmar' : (r.envio ? pesos(r.envio) : 'Sin costo'));
     if (selDepto.value) fila(dl, 'Entrega', r.diasEnvio);
     if (!P.cabeEnImpresora(m, C)) fila(dl, 'Nota', 'Se imprime en partes');
 
-    var total = selDepto.value ? r.total : r.impresion;
+    var conEnvio = selDepto.value && !r.envioPorConfirmar;
+    var total = conEnvio ? r.total : r.impresion;
+    $('total-etiqueta').textContent = conEnvio ? 'Total estimado con envío'
+      : (selDepto.value ? 'Total estimado sin envío (te cotizamos el envío)' : 'Total estimado sin envío');
     $('total').textContent = pesos(total);
     $('total-movil').textContent = pesos(total);
     actualizarWhatsapp();

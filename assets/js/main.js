@@ -77,8 +77,14 @@
       var z = C.zonasEnvio[k];
       var caja = el('div', { 'class': 'zona' });
       caja.appendChild(el('h3', null, z.nombre));
-      caja.appendChild(el('p', { 'class': 'zona__precio' }, 'Desde ' + pesos.format(z.base)));
-      caja.appendChild(el('p', { 'class': 'zona__dias' }, z.dias));
+      if (z.publico === false) {
+        caja.setAttribute('data-espera', 'true');
+        caja.appendChild(el('p', { 'class': 'zona__precio' }, 'Por confirmar'));
+        caja.appendChild(el('p', { 'class': 'zona__dias' }, 'Te cotizamos el envío por correo'));
+      } else {
+        caja.appendChild(el('p', { 'class': 'zona__precio' }, 'Desde ' + pesos.format(z.base)));
+        caja.appendChild(el('p', { 'class': 'zona__dias' }, z.dias));
+      }
       if (k !== 'bogota') caja.appendChild(el('p', { 'class': 'zona__deptos' }, (porZona[k] || []).sort().join(', ')));
       zonas.appendChild(caja);
     });
@@ -114,7 +120,6 @@
 
   // Precio del envío express y escalones de descuento
   if (C) {
-    document.querySelectorAll('[data-express-precio]').forEach(function (n) { n.textContent = pesos.format(C.zonasEnvio.express.base); });
     var escalones = document.getElementById('escalones');
     if (escalones) {
       C.descuentos.slice().reverse().forEach(function (d, i) {
@@ -130,8 +135,6 @@
   // y se pausan cuando no están en pantalla (ahorra datos y batería).
   var reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var videos = document.querySelectorAll('video[data-auto]');
-  var ruta = document.getElementById('ruta');
-  if (ruta && reducir && ruta.pauseAnimations) { ruta.setCurrentTime(3.6); ruta.pauseAnimations(); }
   if (reducir) {
     videos.forEach(function (v) { v.removeAttribute('autoplay'); v.pause(); v.setAttribute('controls', ''); });
   } else if ('IntersectionObserver' in window) {

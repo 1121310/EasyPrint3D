@@ -39,7 +39,8 @@
     impresion += ajusteMinimo;
 
     var pesoKg = (gramos * cantidad + C.pesoEmpaque) / 1000;
-    var envio = zona.base + Math.ceil(Math.max(0, pesoKg - 1)) * zona.kgExtra;
+    var porConfirmar = zona.publico === false;
+    var envio = porConfirmar ? 0 : zona.base + Math.ceil(Math.max(0, pesoKg - 1)) * zona.kgExtra;
 
     return {
       gramosUnidad: gramos,
@@ -52,7 +53,8 @@
       ajusteMinimo: redondear(ajusteMinimo),
       impresion: redondear(impresion),
       envio: redondear(envio),
-      diasEnvio: zona.dias,
+      envioPorConfirmar: porConfirmar,
+      diasEnvio: porConfirmar ? 'Te lo confirmamos por correo' : zona.dias,
       total: redondear(impresion) + redondear(envio)
     };
   }

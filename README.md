@@ -24,7 +24,8 @@ Todo está en **`assets/js/config.js`**. Ahí editas:
 - Costos y tiempos de envío por zona (`zonasEnvio`) y la zona de cada departamento
 - Descuentos por cantidad
 - Tu WhatsApp (`whatsapp: '573001234567'`): si lo llenas, aparece el botón "Pedir por WhatsApp"
-- **Bogotá express** (`zonasEnvio.express`): precio y promesa de entrega el mismo día
+- **Envíos**: solo las zonas con `publico: true` muestran precio (hoy: Bogotá estándar, Bogotá express y recoger). Las demás aparecen como "Por confirmar" y el cotizador no suma el envío. Cuando tengas tarifas nacionales, pon los valores y cambia `publico` a `true`.
+- **Punto de salida del mapa** (`origenRutas`): hoy la Estación Universidades
 
 Las tablas de la página de inicio se generan desde ese archivo, así que los precios siempre coinciden con el cotizador.
 
@@ -45,6 +46,10 @@ git commit -am "Actualiza pedidos" && git push
 Estados: `recibido`, `confirmado`, `impresion`, `calidad`, `enviado`, `entregado`. Si el cliente recoge en Bogotá, agrega `--recoger` (o marca la casilla en el panel) y "Enviado" se muestra como "Listo para recoger".
 
 `pedidos.json` es público, pero no guarda los códigos ni datos personales: solo una huella SHA-256 de cada código, el estado, las fechas y la guía. Sin el código no se puede saber a qué pedido corresponde nada. El código de ejemplo `EP-PRUEB-A3D3D` sirve para mostrar cómo funciona; bórralo cuando quieras con `node scripts/pedido.js borrar EP-PRUEB-A3D3D`.
+
+## Mapa de rutas en Bogotá
+
+En la sección Envíos, la persona escribe su dirección (por ejemplo `Calle 72 # 10-34`) y el mapa anima la ruta desde la Estación Universidades. No usa Google Maps ni ninguna API: aprovecha la nomenclatura en cuadrícula de Bogotá (las calles crecen hacia el norte y las carreras hacia el occidente) y calcula la ruta más corta por las avenidas principales con el algoritmo de Dijkstra. Es una ruta aproximada para mostrar el recorrido; los kilómetros son una estimación. La dirección no sale del navegador.
 
 ## Visor 3D
 
@@ -71,7 +76,7 @@ Cuando el cliente sube un STL, el cotizador lo muestra en 3D sobre la cama de la
 
 ### Pruebas automáticas
 
-`tests/` contiene 122 pruebas: 18 cargas de ataque reales contra cada campo, archivos maliciosos, límites anti-spam, el cálculo de precios, los códigos de pedido (y que `pedidos.json` nunca tenga datos personales) y una auditoría que falla si alguien agrega en el futuro un script en línea, un `innerHTML`, un recurso externo o una clave. GitHub las ejecuta en cada cambio y cada lunes (pestaña **Actions**).
+`tests/` contiene 130 pruebas: 18 cargas de ataque reales contra cada campo, archivos maliciosos, límites anti-spam, el cálculo de precios, el lector de direcciones de Bogotá y la ruta, los códigos de pedido (y que `pedidos.json` nunca tenga datos personales) y una auditoría que falla si alguien agrega en el futuro un script en línea, un `innerHTML`, un recurso externo o una clave. GitHub las ejecuta en cada cambio y cada lunes (pestaña **Actions**).
 
 Para correrlas en tu computador (solo necesitas Node.js 18 o superior):
 

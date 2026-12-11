@@ -18,6 +18,8 @@
   <script src="assets/js/seguridad.js"></script>
   <script src="assets/js/config.js" defer></script>
   <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/bogota-ruta.js" defer></script>
+  <script src="assets/js/mapa-bogota.js" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -65,9 +67,9 @@
     <section class="datos" aria-label="Lo esencial">
       <div class="contenedor">
         <ul class="datos__lista">
-          <li><strong>Envíos a los 32 departamentos</strong><span>Precio y tiempo de entrega visibles antes de pedir.</span></li>
+          <li><strong>Envíos a los 32 departamentos</strong><span>En Bogotá ves el precio al instante. Para el resto del país te cotizamos el envío.</span></li>
           <li><strong>Precio al instante</strong><span>Leemos tu STL en el navegador: el archivo no sale de tu equipo hasta que lo envías.</span></li>
-          <li><strong>Bogotá express</strong><span>Si tu pieza está lista antes de las 12 m., la recibes el mismo día.</span></li>
+          <li><strong>Entregas rápidas en Bogotá</strong><span>Apenas tu pieza está lista, sale desde el centro hacia tu casa.</span></li>
         </ul>
       </div>
     </section>
@@ -191,48 +193,49 @@
       <div class="contenedor">
         <div class="seccion__cabeza">
           <h2 id="titulo-envios">Enviamos a todo el país</h2>
-          <p>El valor depende de la zona y del peso del paquete. En el cotizador ves el costo exacto para tu departamento.</p>
+          <p>En Bogotá ves el precio al instante. Para el resto del país te cotizamos el envío por correo cuando confirmes tu pedido.</p>
         </div>
-        <div class="express">
+        <div class="express" id="express">
           <div class="express__texto">
             <h3>Bogotá express</h3>
-            <p>Si tu pieza está lista antes de las 12 m., sale del taller ese mismo día y la recibes en tu puerta por la tarde.</p>
-            <p class="express__precio"><span data-express-precio>$ 16.000</span> por envío</p>
-            <a class="boton" href="cotizar.html">Cotizar con entrega hoy</a>
+            <p>Tu pieza sale desde la Estación Universidades, en el centro, hacia tu casa. Escribe tu dirección y mira la ruta.</p>
+            <form class="ruta-form" id="ruta-form" novalidate>
+              <label for="ruta-direccion">Tu dirección en Bogotá</label>
+              <div class="rastreo__fila">
+                <input type="text" id="ruta-direccion" maxlength="80" autocomplete="street-address" spellcheck="false" placeholder="Calle 72 # 10-34" aria-describedby="ruta-error">
+                <button class="boton" type="submit">Trazar ruta</button>
+              </div>
+              <span class="campo__error" id="ruta-error" role="alert"></span>
+              <p class="ruta-ejemplos">Prueba:
+                <button type="button" class="chip" data-dir="Carrera 15 # 93-60">Cra 15 # 93-60</button>
+                <button type="button" class="chip" data-dir="Calle 26 # 68-35">Calle 26 # 68-35</button>
+                <button type="button" class="chip" data-dir="Calle 40 Sur # 72-10">Calle 40 Sur # 72-10</button>
+              </p>
+            </form>
+
+            <div class="ruta-resultado" id="ruta-resultado" aria-live="polite" hidden>
+              <p class="ruta-resultado__destino" id="ruta-destino"></p>
+              <p class="ruta-resultado__km"><output id="ruta-km">0</output> km</p>
+              <p class="ruta-resultado__vias" id="ruta-vias"></p>
+              <dl class="ruta-precios">
+                <div><dt>Estándar</dt><dd><strong data-zona-precio="bogota">$ 9.000</strong><span data-zona-dias="bogota"></span></dd></div>
+                <div><dt>Express</dt><dd><strong data-zona-precio="express">$ 16.000</strong><span data-zona-dias="express"></span></dd></div>
+              </dl>
+              <div class="ruta-resultado__acciones">
+                <a class="boton" href="cotizar.html">Cotizar con esta dirección</a>
+                <button class="boton boton--borde-claro" type="button" id="ruta-ciudad">Ver toda la ciudad</button>
+              </div>
+            </div>
+            <p class="express__privado">Tu dirección no sale de tu navegador: la ruta se calcula aquí mismo, sin servicios externos.</p>
           </div>
-          <svg class="ruta" id="ruta" viewBox="0 0 480 300" role="img" aria-labelledby="ruta-titulo">
-            <title id="ruta-titulo">Recorrido de una entrega express desde nuestro taller hasta tu casa en Bogotá</title>
-            <g class="ruta__calles">
-              <path d="M0 40H480M0 95H480M0 150H480M0 205H480M0 260H480"/>
-              <path d="M40 0V300M110 0V300M180 0V300M250 0V300M320 0V300M390 0V300"/>
-            </g>
-            <g class="ruta__avenidas">
-              <path d="M0 150H480M180 0V300"/>
-            </g>
-            <path class="ruta__cerros" d="M420 300C430 250 455 240 440 190S470 140 450 90 470 30 462 0H480V300Z"/>
-            <text class="ruta__etiqueta" x="472" y="290" text-anchor="end">Cerros</text>
-            <path class="ruta__camino-fondo" d="M40 260H110V205H250V95H390V40"/>
-            <path class="ruta__camino" id="ruta-camino" d="M40 260H110V205H250V95H390V40" pathLength="100"/>
-            <g class="ruta__pin">
-              <circle cx="40" cy="260" r="9"/>
-              <text x="54" y="285">Taller</text>
-            </g>
-            <g class="ruta__pin ruta__pin--destino">
-              <circle cx="390" cy="40" r="9"/>
-              <circle class="ruta__onda" cx="390" cy="40" r="9"/>
-              <text x="376" y="24" text-anchor="end">Tu casa</text>
-            </g>
-            <g class="ruta__paquete">
-              <rect x="-11" y="-11" width="22" height="22" rx="3"/>
-              <path d="M-11 -3H11M0 -11V-3"/>
-              <animateMotion id="ruta-anim" dur="4.5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.8;1" calcMode="linear">
-                <mpath href="#ruta-camino"/>
-              </animateMotion>
-            </g>
-          </svg>
+          <div class="mapa-caja">
+            <p class="mapa__insignia" id="mapa-insignia" aria-hidden="true" hidden></p>
+            <svg class="mapa" id="mapa" viewBox="-575 -830 640 1230" role="img" aria-label="Mapa de Bogotá con la Estación Universidades como punto de salida" preserveAspectRatio="xMidYMid meet"></svg>
+            <noscript><p class="nota">Activa JavaScript para ver el mapa.</p></noscript>
+          </div>
         </div>
         <div class="zonas" id="zonas"></div>
-        <p class="nota">Tiempos contados desde que la pieza sale del taller. En Bogotá también puedes recoger tu pedido sin costo.</p>
+        <p class="nota">En Bogotá también puedes recoger tu pedido sin costo. Los tiempos dependen del tamaño de la pieza.</p>
       </div>
     </section>
 
@@ -271,7 +274,7 @@
           </details>
           <details>
             <summary>¿Cuánto tarda mi pedido?</summary>
-            <p>La mayoría de pedidos se imprimen en 1 a 3 días hábiles. Después se suma el tiempo de envío de tu zona. En Bogotá, con envío express, la recibes el mismo día en que esté lista si sale antes de las 12 m.</p>
+            <p>Depende del tamaño de la pieza: la mayoría se imprimen en 1 a 3 días hábiles. En Bogotá, con envío express, sale hacia tu casa apenas esté lista. Para el resto del país te confirmamos el tiempo de envío por correo.</p>
           </details>
           <details>
             <summary>¿Mi diseño está protegido?</summary>
