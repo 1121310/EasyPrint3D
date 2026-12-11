@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Cotizar impresión 3D | EasyPrint 3D</title>
+  <meta name="description" content="Sube tu archivo STL, elige material, calidad y ciudad de envío, y mira el precio de tu impresión 3D al instante.">
+  <meta name="theme-color" content="#E8EBEE">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/seguridad.js"></script>
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/stl.js" defer></script>
+  <script src="assets/js/precio.js" defer></script>
+  <script src="assets/js/cotizar.js" defer></script>
+</head>
+<body class="con-barra">
+  <a class="salto" href="#cotizacion">Saltar al formulario</a>
+
+  <header class="barra">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
+        <img src="assets/img/logo.png" alt="" width="30" height="36">
+        <span>EasyPrint 3D</span>
+      </a>
+      <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+      <ul class="menu" id="menu">
+        <li><a href="index.html#materiales">Materiales</a></li>
+        <li><a href="index.html#proceso">Cómo funciona</a></li>
+        <li><a href="index.html#envios">Envíos</a></li>
+        <li><a href="index.html#preguntas">Preguntas</a></li>
+        <li><a class="boton boton--peq" href="cotizar.html" aria-current="page">Cotizar</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <main>
+    <div class="cotizador-cabeza">
+      <div class="contenedor">
+        <h1>Cotiza tu impresión 3D</h1>
+        <p>Completa los pasos y el precio se actualiza mientras eliges. Al enviar, revisamos tu archivo y te confirmamos el valor final antes de imprimir.</p>
+      </div>
+    </div>
+
+    <div class="contenedor cotizador">
+      <form id="cotizacion" action="https://formsubmit.co/customerservice12025@hotmail.com" method="POST" enctype="multipart/form-data" novalidate autocomplete="on">
+        <!-- Configuración de FormSubmit (gratis, sin claves) -->
+        <input type="hidden" name="_subject" value="Nueva cotización desde la página">
+        <input type="hidden" name="_template" value="table">
+        <input type="hidden" name="_captcha" value="true">
+        <input type="hidden" name="_next" id="campo-next" value="">
+        <input type="hidden" name="precio_estimado" id="campo-precio">
+        <input type="hidden" name="detalle_calculo" id="campo-detalle">
+        <div class="trampa" aria-hidden="true">
+          <label for="campo-honey">No llenar este campo</label>
+          <input type="text" name="_honey" id="campo-honey" tabindex="-1" autocomplete="off">
+        </div>
+
+        <fieldset class="bloque">
+          <legend>1. Tu modelo</legend>
+          <p class="bloque__ayuda">Con un archivo STL calculamos el volumen exacto. El archivo se analiza aquí mismo y solo se envía cuando mandes la cotización.</p>
+          <div class="archivo" id="zona-archivo">
+            <input type="file" id="archivo" name="attachment" accept=".stl,.obj,.3mf,.step,.stp" aria-describedby="archivo-pista archivo-info">
+            <strong>Arrastra tu archivo aquí o haz clic para elegirlo</strong>
+            <span id="archivo-pista">STL, OBJ, 3MF o STEP, máximo 10 MB</span>
+          </div>
+          <div class="archivo-info" id="archivo-info" role="status" aria-live="polite" hidden></div>
+
+          <p class="separador-o">o escribe las medidas aproximadas</p>
+
+          <div class="campos campos--3">
+            <div class="campo">
+              <label for="largo">Largo (mm)</label>
+              <input type="number" id="largo" name="largo_mm" min="1" max="1000" step="1" inputmode="numeric" value="50">
+              <span class="campo__error" id="largo-error"></span>
+            </div>
+            <div class="campo">
+              <label for="ancho">Ancho (mm)</label>
+              <input type="number" id="ancho" name="ancho_mm" min="1" max="1000" step="1" inputmode="numeric" value="50">
+              <span class="campo__error" id="ancho-error"></span>
+            </div>
+            <div class="campo">
+              <label for="alto">Alto (mm)</label>
+              <input type="number" id="alto" name="alto_mm" min="1" max="1000" step="1" inputmode="numeric" value="50">
+              <span class="campo__error" id="alto-error"></span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="bloque">
+          <legend>2. Material y calidad</legend>
+          <div class="campo campo--ancho">
+            <span class="etiqueta" id="et-material">Material</span>
+            <div class="opciones" role="radiogroup" aria-labelledby="et-material" id="opciones-material"></div>
+          </div>
+          <div class="campo campo--ancho">
+            <span class="etiqueta" id="et-calidad">Calidad de impresión</span>
+            <div class="opciones" role="radiogroup" aria-labelledby="et-calidad" id="opciones-calidad"></div>
+            <span class="campo__pista">Una capa más fina da superficies más lisas, pero toma más tiempo de máquina.</span>
+          </div>
+          <div class="campos">
+            <div class="campo">
+              <label for="relleno">Relleno interno</label>
+              <div class="rango">
+                <input type="range" id="relleno" name="relleno_pct" min="10" max="100" step="5" value="20" aria-describedby="relleno-pista">
+                <output for="relleno" id="relleno-valor">20 %</output>
+              </div>
+              <span class="campo__pista" id="relleno-pista">20 % sirve para casi todo. Sube a 50 % o más si la pieza va a soportar carga.</span>
+            </div>
+            <div class="campo">
+              <label for="color">Color</label>
+              <select id="color" name="color">
+                <option>Negro</option><option>Blanco</option><option>Gris</option><option>Rojo</option>
+                <option>Azul</option><option>Verde</option><option>Amarillo</option><option>Otro (lo indico en el mensaje)</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="bloque">
+          <legend>3. Cantidad y acabado</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="cantidad">Cantidad de piezas</label>
+              <input type="number" id="cantidad" name="cantidad" min="1" max="500" step="1" value="1" inputmode="numeric" aria-describedby="cantidad-pista">
+              <span class="campo__pista" id="cantidad-pista">Descuento desde 5 unidades.</span>
+              <span class="campo__error" id="cantidad-error"></span>
+            </div>
+            <div class="campo">
+              <label for="acabado">Acabado</label>
+              <select id="acabado" name="acabado"></select>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="bloque">
+          <legend>4. Envío</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="departamento">Departamento</label>
+              <select id="departamento" name="departamento" autocomplete="address-level1">
+                <option value="">Elige un departamento</option>
+              </select>
+              <span class="campo__error" id="departamento-error"></span>
+            </div>
+            <div class="campo">
+              <label for="ciudad">Ciudad o municipio</label>
+              <input type="text" id="ciudad" name="ciudad" maxlength="60" autocomplete="address-level2">
+              <span class="campo__error" id="ciudad-error"></span>
+            </div>
+            <div class="campo campo--ancho" id="caja-direccion">
+              <label for="direccion">Dirección de entrega</label>
+              <input type="text" id="direccion" name="direccion" maxlength="120" autocomplete="street-address" placeholder="Calle 10 # 5-20, apto 301">
+              <span class="campo__error" id="direccion-error"></span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="bloque" id="datos">
+          <legend>5. Tus datos</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="nombre">Nombre</label>
+              <input type="text" id="nombre" name="nombre" maxlength="80" autocomplete="name" required>
+              <span class="campo__error" id="nombre-error"></span>
+            </div>
+            <div class="campo">
+              <label for="telefono">Celular</label>
+              <input type="tel" id="telefono" name="telefono" maxlength="20" autocomplete="tel-national" inputmode="tel" placeholder="300 123 4567" required>
+              <span class="campo__error" id="telefono-error"></span>
+            </div>
+            <div class="campo campo--ancho">
+              <label for="email">Correo</label>
+              <input type="email" id="email" name="email" maxlength="254" autocomplete="email" required>
+              <span class="campo__error" id="email-error"></span>
+            </div>
+            <div class="campo campo--ancho">
+              <label for="mensaje">¿Para qué es la pieza? <span class="opcional">(opcional)</span></label>
+              <textarea id="mensaje" name="mensaje" maxlength="1500" rows="4" placeholder="Ej.: soporte para pared que debe aguantar 2 kg"></textarea>
+              <span class="campo__error" id="mensaje-error"></span>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="aviso-envio" id="aviso-envio" role="alert"></div>
+      </form>
+
+      <aside class="resumen" id="resumen" aria-labelledby="titulo-resumen">
+        <h2 id="titulo-resumen">Tu cotización</h2>
+        <dl class="resumen__filas" id="resumen-filas"></dl>
+        <div class="resumen__total">
+          <span>Total estimado con envío</span>
+          <output id="total" form="cotizacion" aria-live="polite">$ 0</output>
+        </div>
+        <button class="boton" type="submit" form="cotizacion" id="enviar">Enviar cotización</button>
+        <button class="boton boton--borde" type="button" id="copiar">Copiar resumen</button>
+        <a class="boton boton--borde" id="whatsapp" href="#" target="_blank" rel="noopener noreferrer" hidden>Pedir por WhatsApp</a>
+        <p class="resumen__nota">Precio estimado en pesos colombianos. Te confirmamos el valor final al revisar el archivo, antes de cobrar.</p>
+      </aside>
+    </div>
+
+    <div class="barra-total" aria-hidden="true">
+      <div><small>Total estimado</small><output id="total-movil">$ 0</output></div>
+      <a href="#resumen" tabindex="-1">Ver detalle</a>
+    </div>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <p class="pie__legal">© <span data-anio>2026</span> EasyPrint3D S.A.S. Tus datos se usan solo para responder esta cotización.</p>
+    </div>
+  </footer>
+</body>
+</html>
