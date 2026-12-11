@@ -264,9 +264,6 @@
   }
 
   form.addEventListener('submit', function (e) { e.preventDefault(); trazar($('ruta-direccion').value); });
-  document.querySelectorAll('[data-dir]').forEach(function (b) {
-    b.addEventListener('click', function () { $('ruta-direccion').value = b.getAttribute('data-dir'); trazar(b.getAttribute('data-dir')); });
-  });
   $('ruta-ciudad').addEventListener('click', function () {
     $('ruta-resultado').hidden = true;
     $('mapa-insignia').hidden = true;

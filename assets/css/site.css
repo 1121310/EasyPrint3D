@@ -449,9 +449,6 @@ p { margin: 0; }
 .ruta-form input:focus-visible { outline: 3px solid var(--ambar); outline-offset: 1px; }
 .ruta-form input[aria-invalid="true"] { border-color: #FF8A80; }
 .ruta-form .campo__error { color: #FF8A80; }
-.ruta-ejemplos { margin-top: .7rem; font-size: var(--t-peq); color: #8F99A3 !important; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-.chip { font: inherit; font-size: .85rem; padding: .3rem .7rem; border-radius: 999px; border: 1px solid #4A535C; background: transparent; color: var(--placa); cursor: pointer; }
-.chip:hover { border-color: var(--ambar); color: var(--ambar); }
 
 .ruta-resultado { border-top: 1px solid #2F3741; padding-top: 1rem; }
 .ruta-resultado__destino { color: #8F99A3 !important; font-size: var(--t-peq); }
@@ -467,7 +464,6 @@ p { margin: 0; }
 .ruta-resultado__acciones { display: flex; flex-wrap: wrap; gap: .6rem; }
 .boton--borde-claro { background: transparent; color: var(--placa); border-color: #59636E; }
 .boton--borde-claro:hover { background: var(--placa); color: var(--tinta); border-color: var(--placa); }
-.express__privado { margin-top: auto; font-size: .8rem; color: #737E89 !important; }
 @media (prefers-reduced-motion: no-preference) {
   .ruta-resultado.aparece > * { animation: subir .5s cubic-bezier(.2, .8, .2, 1) both; }
   .ruta-resultado.aparece > :nth-child(2) { animation-delay: .06s; }
