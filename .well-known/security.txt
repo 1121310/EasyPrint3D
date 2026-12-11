@@ -1,0 +1,4 @@
+# Si encuentras una vulnerabilidad en este sitio, repórtala de forma privada.
+Contact: https://www.instagram.com/imprimeeasy_3d/
+Expires: 2027-12-31T23:59:00.000Z
+Preferred-Languages: es, en

@@ -1,0 +1,9 @@
+{
+  "name": "easyprint3d",
+  "private": true,
+  "description": "Sitio estático de EasyPrint 3D. Sin dependencias.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8000"
+  }
+}

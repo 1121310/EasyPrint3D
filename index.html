@@ -1,114 +1,211 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-CO">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EasyPrint3D</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>EasyPrint 3D | Impresión 3D de alta calidad con envíos a todo Colombia</title>
+  <meta name="description" content="Impresión 3D en PLA, PETG, ABS y TPU con acabado de alta calidad. Cotiza al instante subiendo tu archivo STL y recibe tu pieza en cualquier departamento de Colombia.">
+  <meta property="og:title" content="EasyPrint 3D | Impresión 3D con envíos a todo Colombia">
+  <meta property="og:description" content="Sube tu archivo, mira el precio al instante y recibe tu pieza en casa.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/media/trabajo-1.jpg">
+  <meta name="theme-color" content="#E8EBEE">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/seguridad.js"></script>
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/main.js" defer></script>
 </head>
 <body>
+  <a class="salto" href="#contenido">Saltar al contenido</a>
 
-  <header class="navbar">
-    <div class="logo-titulo">
-      <a href="index.html">
-        <img src="logoeasyprint.png" alt="Logo" class="logo" />
+  <header class="barra">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
+        <img src="assets/img/logo.png" alt="" width="30" height="36">
+        <span>EasyPrint 3D</span>
       </a>
-      <a href="index.html" class="titulo-link">
-        <h1>EasyPrint 3D</h1>
-      </a>
+      <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+      <ul class="menu" id="menu">
+        <li><a href="#materiales">Materiales</a></li>
+        <li><a href="#proceso">Cómo funciona</a></li>
+        <li><a href="#envios">Envíos</a></li>
+        <li><a href="#preguntas">Preguntas</a></li>
+        <li><a class="boton boton--peq" href="cotizar.html">Cotizar</a></li>
+      </ul>
     </div>
-    <nav>
-      <a href="404.html">Cotiza</a>
-      <a href="404.html">Log in / Sign in</a>
-    </nav>
   </header>
 
-  <section class="hero">
-    <h2>El mejor servicio de impresión 3D</h2>
-    <ul class="benefits">
-      <li>⚡ Entrega rápida</li>
-      <li>💸 Precios competitivos</li>
-      <li>🤝 Asesoría personalizada</li>
-      <li>🎨 Te lo Diseñamos </li>
-    </ul>
-    <button class="hero-btn" onclick="document.getElementById('videos').scrollIntoView({ behavior: 'smooth' });">
-      Ver más
-    </button>
-  </section>
+  <main id="contenido">
+    <section class="portada" aria-labelledby="titulo-portada">
+      <div class="contenedor portada__grid">
+        <div>
+          <h1 id="titulo-portada" class="impreso">
+            <span class="impreso__texto">Impresión 3D de alta calidad, con envío a todo Colombia</span>
+            <span class="impreso__boquilla" aria-hidden="true"></span>
+          </h1>
+          <p class="portada__texto">Sube tu modelo, elige material y acabado, y mira el precio al instante. Imprimimos en Bogotá, revisamos cada pieza a mano y la enviamos a tu ciudad.</p>
+          <div class="portada__acciones">
+            <a class="boton" href="cotizar.html">Cotizar mi pieza</a>
+            <a class="boton boton--borde" href="#materiales">Ver materiales</a>
+          </div>
+        </div>
+        <figure class="portada__video">
+          <video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/media/trabajo-2.jpg" aria-label="Impresora 3D fabricando una pieza">
+            <source src="assets/media/trabajo-2.mp4" type="video/mp4">
+          </video>
+          <figcaption>Una pieza en impresión en nuestro taller</figcaption>
+        </figure>
+      </div>
+    </section>
 
-  <section class="videos" id="videos">
-    <h3>🎥 Nuestros trabajos</h3>
-    <div class="video-grid">
-      <div class="video-column">
-        <div class="video-item">
-          <video autoplay muted loop playsinline class="video-fixed">
-            <source src="video1.mp4" type="video/mp4">
-          </video>
+    <section class="datos" aria-label="Lo esencial">
+      <div class="contenedor">
+        <ul class="datos__lista">
+          <li><strong>Envíos a los 32 departamentos</strong><span>Precio y tiempo de entrega visibles antes de pedir.</span></li>
+          <li><strong>Precio al instante</strong><span>Leemos tu STL en el navegador: el archivo no sale de tu equipo hasta que lo envías.</span></li>
+          <li><strong>Piezas hasta 22 × 22 × 25 cm</strong><span>Las más grandes las dividimos en partes que encajan.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="seccion" id="materiales" aria-labelledby="titulo-materiales">
+      <div class="contenedor">
+        <div class="seccion__cabeza">
+          <h2 id="titulo-materiales">Elige el material según el uso de tu pieza</h2>
+          <p>Si no sabes cuál te sirve, cuéntanos para qué es la pieza en el cotizador y te recomendamos uno antes de imprimir.</p>
         </div>
-        <div class="video-item">
-          <video autoplay muted loop playsinline class="video-fixed">
-            <source src="video1.mp4" type="video/mp4">
-          </video>
+        <div class="tabla-scroll" tabindex="0" role="region" aria-label="Tabla de materiales">
+          <table class="tabla">
+            <thead>
+              <tr><th scope="col">Material</th><th scope="col">Ideal para</th><th scope="col">Resistencia al calor</th><th scope="col">Acabado</th><th scope="col">Precio</th></tr>
+            </thead>
+            <tbody id="tabla-materiales"></tbody>
+          </table>
         </div>
-        <div class="video-item">
-          <video autoplay muted loop playsinline class="video-fixed">
-            <source src="video1.mp4" type="video/mp4">
-          </video>
+        <noscript><p class="nota">Activa JavaScript para ver los precios actualizados.</p></noscript>
+        <p class="nota">El precio por gramo es la base del cálculo. El cotizador suma el tiempo de máquina, la calidad de capa y el acabado que elijas.</p>
+      </div>
+    </section>
+
+    <section class="seccion seccion--tinta" id="proceso" aria-labelledby="titulo-proceso">
+      <div class="contenedor">
+        <div class="seccion__cabeza">
+          <h2 id="titulo-proceso">De tu archivo a tu puerta</h2>
+          <p>Sin cuentas ni registros. Todo el pedido se resuelve en cuatro pasos.</p>
+        </div>
+        <ol class="pasos">
+          <li><h3>Cotiza en línea</h3><p>Sube tu STL o escribe las medidas. Ves el precio de la pieza y del envío al momento.</p></li>
+          <li><h3>Confirmamos contigo</h3><p>Revisamos el archivo, te escribimos con el valor final y los medios de pago.</p></li>
+          <li><h3>Imprimimos y revisamos</h3><p>Retiramos soportes, aplicamos el acabado y verificamos medidas antes de empacar.</p></li>
+          <li><h3>Enviamos a tu ciudad</h3><p>Te compartimos la guía de la transportadora para que sigas tu paquete.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="seccion seccion--papel" id="trabajos" aria-labelledby="titulo-trabajos">
+      <div class="contenedor">
+        <div class="seccion__cabeza">
+          <h2 id="titulo-trabajos">Trabajos recientes</h2>
+          <p>Así se ve una pieza mientras se imprime. Publicamos más resultados terminados en Instagram.</p>
+        </div>
+        <div class="trabajos">
+          <figure class="trabajo trabajo--ancho">
+            <video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/media/trabajo-1.jpg" aria-label="Impresión de una caja en PLA negro">
+              <source src="assets/media/trabajo-1.mp4" type="video/mp4">
+            </video>
+          </figure>
+          <figure class="trabajo trabajo--alto">
+            <video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/media/trabajo-2.jpg" aria-label="Impresión de un barco de prueba">
+              <source src="assets/media/trabajo-2.mp4" type="video/mp4">
+            </video>
+          </figure>
+          <div class="instagram">
+            <img src="assets/img/qr-instagram.png" alt="Código QR de nuestro Instagram" width="180" height="180" loading="lazy">
+            <p>Escanea el código o entra a <a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">@imprimeeasy_3d</a> para ver piezas terminadas.</p>
+          </div>
         </div>
       </div>
-      <div class="video-column">
-        <div class="video-item">
-          <video autoplay muted loop playsinline class="video-fixed">
-            <source src="video2.mp4" type="video/mp4">
-          </video>
+    </section>
+
+    <section class="seccion" id="envios" aria-labelledby="titulo-envios">
+      <div class="contenedor">
+        <div class="seccion__cabeza">
+          <h2 id="titulo-envios">Enviamos a todo el país</h2>
+          <p>El valor depende de la zona y del peso del paquete. En el cotizador ves el costo exacto para tu departamento.</p>
+        </div>
+        <div class="zonas" id="zonas"></div>
+        <p class="nota">Tiempos contados desde que la pieza sale del taller. En Bogotá también puedes recoger tu pedido sin costo.</p>
+      </div>
+    </section>
+
+    <section class="seccion seccion--papel" id="preguntas" aria-labelledby="titulo-preguntas">
+      <div class="contenedor">
+        <div class="seccion__cabeza">
+          <h2 id="titulo-preguntas">Preguntas frecuentes</h2>
+        </div>
+        <div class="preguntas">
+          <details>
+            <summary>No tengo un archivo 3D. ¿Pueden diseñar la pieza?</summary>
+            <p>Sí. En el cotizador escribe las medidas aproximadas y describe la pieza; puedes adjuntar fotos o un plano. Te enviamos el valor del diseño por separado antes de empezar.</p>
+          </details>
+          <details>
+            <summary>¿Qué formatos de archivo reciben?</summary>
+            <p>STL, OBJ, 3MF y STEP, hasta 10 MB. Con STL calculamos el precio al instante; con los demás formatos usamos las medidas que escribas.</p>
+          </details>
+          <details>
+            <summary>¿El precio del cotizador es el final?</summary>
+            <p>Es un estimado muy cercano. Al revisar tu archivo te confirmamos el valor final por correo o WhatsApp antes de cobrar o imprimir.</p>
+          </details>
+          <details>
+            <summary>¿Cuánto tarda mi pedido?</summary>
+            <p>La mayoría de pedidos se imprimen en 1 a 3 días hábiles. Después se suma el tiempo de envío de tu zona.</p>
+          </details>
+          <details>
+            <summary>¿Mi diseño está protegido?</summary>
+            <p>Usamos tu archivo solo para imprimir tu pedido. No lo compartimos ni lo vendemos, y lo borramos cuando lo solicites.</p>
+          </details>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="instagram-section">
-    <h3>📸 ¡Síguenos en Instagram!</h3>
-    <div class="instagram-container">
-      <div class="instagram-post">
-        <blockquote class="instagram-media"
-          data-instgrm-permalink="https://www.instagram.com/reel/DKBSUxcujOa/?igsh=MXYxeWJ3d2xxdXJqbA=="
-          data-instgrm-version="14" style="width: 100%; max-width: 320px;">
-        </blockquote>
+    <section class="seccion" aria-labelledby="titulo-final">
+      <div class="contenedor final">
+        <h2 id="titulo-final">¿Tienes un modelo listo? Mira cuánto cuesta.</h2>
+        <a class="boton" href="cotizar.html">Cotizar mi pieza</a>
       </div>
-      <div class="instagram-qr">
-        <img src="qr_instagram.png" alt="QR Instagram" class="qr-img">
-        <p>📲 Escanea y síguenos para ver más creaciones únicas</p>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <div class="pie__grid">
+        <div>
+          <p class="pie__marca"><img src="assets/img/logo.png" alt="" width="28" height="33">EasyPrint 3D</p>
+          <p>Impresión 3D desde Bogotá para toda Colombia.</p>
+        </div>
+        <div>
+          <h2>Sitio</h2>
+          <ul>
+            <li><a href="cotizar.html">Cotizar</a></li>
+            <li><a href="#materiales">Materiales</a></li>
+            <li><a href="#envios">Envíos</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Contacto</h2>
+          <ul>
+            <li><a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">@imprimeeasy_3d</a></li>
+            <li><a data-whatsapp rel="noopener noreferrer" target="_blank" href="#" hidden>WhatsApp</a></li>
+            <li><a href="cotizar.html#datos">Escríbenos desde el cotizador</a></li>
+          </ul>
+        </div>
       </div>
+      <p class="pie__legal">© <span data-anio>2026</span> EasyPrint3D S.A.S. Todos los derechos reservados.</p>
     </div>
-  </section>
-
-  <script async src="//www.instagram.com/embed.js"></script>
-<section class="mapa-contacto">
-  <div class="mapa-container">
-    <div class="mapa-embed">
-      <iframe src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d3976.958486272282!2d-74.0661334!3d4.6014581!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8e3f99a4a124b335%3A0x8e9f4683d1db9cb!2sUniversidad%20de%20los%20Andes!5e0!3m2!1ses-419!2sco!4v1750013937215!5m2!1ses-419!2sco"
-        width="600" height="450" style="border:0;"
-        allowfullscreen="" loading="lazy"
-        referrerpolicy="no-referrer-when-downgrade">
-      </iframe>
-    </div>
-    <div class="mapa-texto">
-      <h3>📍 Entregas rápidas por los Andes / Candelaria</h3>
-      <p>Envíanos tus diseños. ¡Con gusto te atenderemos!</p>
-    </div>
-  </div>
-  <p class="disclaimer">*Disclaimer: No estamos afiliados ni representamos a la Universidad de los Andes.</p>
-</section>
-
-
-
-  <footer class="footer">
-    © 2025 All rights reserved EasyPrint3D S.A.S.
   </footer>
-
-  <script src="script.js"></script>
 </body>
 </html>
