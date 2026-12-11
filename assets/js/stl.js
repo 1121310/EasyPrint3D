@@ -7,11 +7,14 @@
 
   var MAX_TRIANGULOS = 5000000;
 
-  function analizarSTL(buffer) {
+  // conGeometria: además devuelve los vértices (Float32Array, 9 valores por triángulo) para el visor 3D
+  function analizarSTL(buffer, conGeometria) {
     var u8 = new Uint8Array(buffer);
     var dv = new DataView(buffer);
     var binario = u8.length >= 84 && 84 + 50 * dv.getUint32(80, true) === u8.length;
     var acum = { vol: 0, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], n: 0 };
+    var geo = [];  // para STL en texto (tamaño desconocido)
+    var geoBin = null;
 
     function punto(x, y, z) {
       if (x < acum.min[0]) acum.min[0] = x; if (x > acum.max[0]) acum.max[0] = x;
@@ -24,12 +27,17 @@
                    a[1] * (b[0] * c[2] - b[2] * c[0]) +
                    a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
       punto(a[0], a[1], a[2]); punto(b[0], b[1], b[2]); punto(c[0], c[1], c[2]);
+      if (conGeometria) {
+        if (geoBin) geoBin.set([a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]], acum.n * 9);
+        else geo.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      }
       acum.n++;
     }
 
     if (binario) {
       var total = dv.getUint32(80, true);
       if (total > MAX_TRIANGULOS) throw new Error('El modelo tiene demasiados triángulos para analizarlo aquí.');
+      if (conGeometria) geoBin = new Float32Array(total * 9);
       for (var i = 0; i < total; i++) {
         var o = 84 + i * 50 + 12;
         var v = [];
@@ -57,7 +65,9 @@
     return {
       triangulos: acum.n,
       volumenCm3: Math.abs(acum.vol) / 1000,
-      medidasMm: { x: dims[0], y: dims[1], z: dims[2] }
+      medidasMm: { x: dims[0], y: dims[1], z: dims[2] },
+      min: acum.min.slice(), max: acum.max.slice(),
+      vertices: conGeometria ? (geoBin || new Float32Array(geo)) : null
     };
   }
 

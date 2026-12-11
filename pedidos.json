@@ -1,0 +1,33 @@
+{
+  "actualizado": "2026-12-10",
+  "pedidos": {
+    "97f4613f48ddb0ee2105d21c7e2c23de2a64dc7c3b49644018c4caf466e9b491": {
+      "historial": [
+        {
+          "estado": "recibido",
+          "fecha": "2026-12-07"
+        },
+        {
+          "estado": "confirmado",
+          "fecha": "2026-12-07"
+        },
+        {
+          "estado": "impresion",
+          "fecha": "2026-12-08"
+        },
+        {
+          "estado": "calidad",
+          "fecha": "2026-12-09"
+        },
+        {
+          "estado": "enviado",
+          "fecha": "2026-12-10"
+        }
+      ],
+      "estado": "enviado",
+      "transportadora": "Servientrega",
+      "guia": "2026121000",
+      "nota": "Este es un pedido de ejemplo para que veas cómo funciona."
+    }
+  }
+}

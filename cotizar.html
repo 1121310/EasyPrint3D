@@ -16,6 +16,8 @@
   <script src="assets/js/main.js" defer></script>
   <script src="assets/js/stl.js" defer></script>
   <script src="assets/js/precio.js" defer></script>
+  <script src="assets/js/pedido-codigo.js" defer></script>
+  <script src="assets/js/visor3d.js" defer></script>
   <script src="assets/js/cotizar.js" defer></script>
 </head>
 <body class="con-barra">
@@ -30,9 +32,9 @@
       <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <ul class="menu" id="menu">
         <li><a href="index.html#materiales">Materiales</a></li>
-        <li><a href="index.html#proceso">Cómo funciona</a></li>
+        <li><a href="index.html#guia">Prepara tu archivo</a></li>
         <li><a href="index.html#envios">Envíos</a></li>
-        <li><a href="index.html#preguntas">Preguntas</a></li>
+        <li><a href="pedido.html">Ver mi pedido</a></li>
         <li><a class="boton boton--peq" href="cotizar.html" aria-current="page">Cotizar</a></li>
       </ul>
     </div>
@@ -53,6 +55,8 @@
         <input type="hidden" name="_template" value="table">
         <input type="hidden" name="_captcha" value="true">
         <input type="hidden" name="_next" id="campo-next" value="">
+        <input type="hidden" name="codigo_pedido" id="campo-codigo">
+        <input type="hidden" name="_autoresponse" id="campo-autorespuesta">
         <input type="hidden" name="precio_estimado" id="campo-precio">
         <input type="hidden" name="detalle_calculo" id="campo-detalle">
         <div class="trampa" aria-hidden="true">
@@ -69,6 +73,10 @@
             <span id="archivo-pista">STL, OBJ, 3MF o STEP, máximo 10 MB</span>
           </div>
           <div class="archivo-info" id="archivo-info" role="status" aria-live="polite" hidden></div>
+          <figure class="visor" id="visor" hidden>
+            <canvas id="visor-lienzo" tabindex="0" role="img" aria-label="Vista 3D de tu modelo sobre la cama de impresión. Usa las flechas para girarlo."></canvas>
+            <figcaption>Así se verá tu pieza en el color y la calidad que elijas. Arrastra para girarla; acércate con la rueda o pellizcando para ver las capas.</figcaption>
+          </figure>
 
           <p class="separador-o">o escribe las medidas aproximadas</p>
 

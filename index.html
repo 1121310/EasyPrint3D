@@ -31,9 +31,9 @@
       <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <ul class="menu" id="menu">
         <li><a href="#materiales">Materiales</a></li>
-        <li><a href="#proceso">Cómo funciona</a></li>
+        <li><a href="#guia">Prepara tu archivo</a></li>
         <li><a href="#envios">Envíos</a></li>
-        <li><a href="#preguntas">Preguntas</a></li>
+        <li><a href="pedido.html">Ver mi pedido</a></li>
         <li><a class="boton boton--peq" href="cotizar.html">Cotizar</a></li>
       </ul>
     </div>
@@ -67,7 +67,7 @@
         <ul class="datos__lista">
           <li><strong>Envíos a los 32 departamentos</strong><span>Precio y tiempo de entrega visibles antes de pedir.</span></li>
           <li><strong>Precio al instante</strong><span>Leemos tu STL en el navegador: el archivo no sale de tu equipo hasta que lo envías.</span></li>
-          <li><strong>Piezas hasta 22 × 22 × 25 cm</strong><span>Las más grandes las dividimos en partes que encajan.</span></li>
+          <li><strong>Bogotá express</strong><span>Si tu pieza está lista antes de las 12 m., la recibes el mismo día.</span></li>
         </ul>
       </div>
     </section>
@@ -91,11 +91,51 @@
       </div>
     </section>
 
+    <section class="seccion seccion--papel" id="elegir" aria-labelledby="titulo-elegir">
+      <div class="contenedor elegir">
+        <div>
+          <h2 id="titulo-elegir">¿No sabes qué material pedir?</h2>
+          <p class="elegir__intro">Responde tres preguntas y te decimos cuál usar.</p>
+        </div>
+        <form class="elegir__form" id="elegir-form" novalidate>
+          <fieldset class="pregunta">
+            <legend>¿Dónde va a estar la pieza?</legend>
+            <div class="fichas">
+              <label class="ficha"><input type="radio" name="lugar" value="interior" checked><span>Bajo techo</span></label>
+              <label class="ficha"><input type="radio" name="lugar" value="exterior"><span>Al sol o la lluvia</span></label>
+              <label class="ficha"><input type="radio" name="lugar" value="calor"><span>Cerca de calor: carro, motor, cocina</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="pregunta">
+            <legend>¿Tiene que doblarse o amortiguar golpes?</legend>
+            <div class="fichas">
+              <label class="ficha"><input type="radio" name="flexible" value="no" checked><span>No, debe ser rígida</span></label>
+              <label class="ficha"><input type="radio" name="flexible" value="si"><span>Sí, flexible</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="pregunta">
+            <legend>¿Qué te importa más?</legend>
+            <div class="fichas">
+              <label class="ficha"><input type="radio" name="prioridad" value="vista" checked><span>Que se vea bien</span></label>
+              <label class="ficha"><input type="radio" name="prioridad" value="uso"><span>Que aguante uso diario</span></label>
+              <label class="ficha"><input type="radio" name="prioridad" value="precio"><span>El menor precio</span></label>
+            </div>
+          </fieldset>
+        </form>
+        <div class="recomendacion" id="recomendacion" aria-live="polite">
+          <span class="recomendacion__etiqueta">Te recomendamos</span>
+          <p class="recomendacion__material" id="rec-material">PLA</p>
+          <p id="rec-razon">Es el material con mejor detalle y el más económico para piezas que no van a estar al sol ni al calor.</p>
+          <a class="boton" id="rec-boton" href="cotizar.html?material=pla">Cotizar en PLA</a>
+        </div>
+      </div>
+    </section>
+
     <section class="seccion seccion--tinta" id="proceso" aria-labelledby="titulo-proceso">
       <div class="contenedor">
         <div class="seccion__cabeza">
           <h2 id="titulo-proceso">De tu archivo a tu puerta</h2>
-          <p>Sin cuentas ni registros. Todo el pedido se resuelve en cuatro pasos.</p>
+          <p>Sin cuentas ni registros. Todo el pedido se resuelve en cuatro pasos, y en cualquier momento puedes <a class="enlace-claro" href="pedido.html">ver en qué va tu pedido</a> con el código que te llega al correo.</p>
         </div>
         <ol class="pasos">
           <li><h3>Cotiza en línea</h3><p>Sube tu STL o escribe las medidas. Ves el precio de la pieza y del envío al momento.</p></li>
@@ -106,39 +146,104 @@
       </div>
     </section>
 
-    <section class="seccion seccion--papel" id="trabajos" aria-labelledby="titulo-trabajos">
+    <section class="seccion" id="guia" aria-labelledby="titulo-guia">
       <div class="contenedor">
         <div class="seccion__cabeza">
-          <h2 id="titulo-trabajos">Trabajos recientes</h2>
-          <p>Así se ve una pieza mientras se imprime. Publicamos más resultados terminados en Instagram.</p>
+          <h2 id="titulo-guia">Prepara tu archivo para que salga perfecto</h2>
+          <p>Seis reglas de diseño que usamos en el taller. Si las cumples, tu pieza sale bien a la primera y sin costos de corrección.</p>
         </div>
-        <div class="trabajos">
-          <figure class="trabajo trabajo--ancho">
-            <video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/media/trabajo-1.jpg" aria-label="Impresión de una caja en PLA negro">
-              <source src="assets/media/trabajo-1.mp4" type="video/mp4">
-            </video>
-          </figure>
-          <figure class="trabajo trabajo--alto">
-            <video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/media/trabajo-2.jpg" aria-label="Impresión de un barco de prueba">
-              <source src="assets/media/trabajo-2.mp4" type="video/mp4">
-            </video>
-          </figure>
-          <div class="instagram">
-            <img src="assets/img/qr-instagram.png" alt="Código QR de nuestro Instagram" width="180" height="180" loading="lazy">
-            <p>Escanea el código o entra a <a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">@imprimeeasy_3d</a> para ver piezas terminadas.</p>
-          </div>
-        </div>
+        <ul class="consejos">
+          <li class="consejo">
+            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><rect x="34" y="18" width="14" height="60" class="d-relleno"/><rect x="112" y="18" width="14" height="60" class="d-relleno"/><path d="M34 86h14M34 82v8M48 82v8" class="d-acento"/><text x="41" y="12" class="d-texto" text-anchor="middle">1,2 mm</text><path d="M48 78h64" class="d-trazo"/></svg>
+            <h3>Paredes de 1,2 mm o más</h3>
+            <p>Las paredes más delgadas salen frágiles o no se imprimen. Para piezas que llevan carga, usa 2 mm.</p>
+          </li>
+          <li class="consejo">
+            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><path d="M30 82h40V40l50-30" class="d-trazo"/><path d="M70 82V40l34-0" class="d-relleno"/><path d="M70 40l40 0" class="d-trazo"/><path d="M70 40l30-30" class="d-acento"/><path d="M70 60a20 20 0 0 1 14-34" class="d-acento"/><text x="96" y="58" class="d-texto">45°</text></svg>
+            <h3>Voladizos de hasta 45°</h3>
+            <p>Lo que sobresale con más inclinación necesita soportes, que dejan marcas. Si puedes, diseña con chaflanes en lugar de techos planos.</p>
+          </li>
+          <li class="consejo">
+            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><rect x="40" y="30" width="80" height="50" class="d-trazo"/><rect x="66" y="12" width="28" height="68" class="d-relleno"/><path d="M62 30v50M98 30v50" class="d-acento"/><text x="80" y="94" class="d-texto" text-anchor="middle">0,3 mm por lado</text></svg>
+            <h3>Holgura de 0,3 mm para encajes</h3>
+            <p>Si dos piezas deben ensamblar, deja ese espacio entre ellas. Sin holgura no van a entrar.</p>
+          </li>
+          <li class="consejo">
+            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><rect x="20" y="58" width="120" height="22" class="d-relleno"/><rect x="34" y="40" width="16" height="18" class="d-relleno"/><rect x="58" y="40" width="10" height="18" class="d-relleno"/><rect x="76" y="40" width="22" height="18" class="d-relleno"/><rect x="106" y="40" width="10" height="18" class="d-relleno"/><path d="M144 58v-24M140 58h8M140 34h8" class="d-acento"/><text x="150" y="30" class="d-texto" text-anchor="end">0,6 mm</text></svg>
+            <h3>Texto y detalles de 0,6 mm</h3>
+            <p>Es el relieve mínimo que se lee bien. Para letras, usa un tamaño de 8 mm de alto o más.</p>
+          </li>
+          <li class="consejo">
+            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><path d="M14 60h132v22H14z" class="d-trazo"/><path d="M24 60v10M34 60v6M44 60v6M54 60v6M64 60v10M74 60v6M84 60v6M94 60v6M104 60v10M114 60v6M124 60v6M134 60v6" class="d-trazo"/><text x="80" y="44" class="d-texto" text-anchor="middle">mm</text><path d="M60 30h40" class="d-acento"/></svg>
+            <h3>Exporta en milímetros</h3>
+            <p>Si tu programa trabaja en metros o pulgadas, la pieza llega del tamaño equivocado. El cotizador te avisa si la medida no tiene sentido.</p>
+          </li>
+          <li class="consejo">
+            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><path d="M50 30l30-14 30 14v36l-30 14-30-14z" class="d-relleno"/><path d="M50 30l30 14 30-14M80 44v36" class="d-trazo"/><path d="M112 18l8 8 16-16" class="d-acento"/></svg>
+            <h3>Un sólido cerrado</h3>
+            <p>El modelo debe ser una sola malla sin huecos. En piezas de más de 22 × 22 × 25 cm, las dividimos en partes que encajan.</p>
+          </li>
+        </ul>
       </div>
     </section>
 
-    <section class="seccion" id="envios" aria-labelledby="titulo-envios">
+    <section class="seccion seccion--papel" id="envios" aria-labelledby="titulo-envios">
       <div class="contenedor">
         <div class="seccion__cabeza">
           <h2 id="titulo-envios">Enviamos a todo el país</h2>
           <p>El valor depende de la zona y del peso del paquete. En el cotizador ves el costo exacto para tu departamento.</p>
         </div>
+        <div class="express">
+          <div class="express__texto">
+            <h3>Bogotá express</h3>
+            <p>Si tu pieza está lista antes de las 12 m., sale del taller ese mismo día y la recibes en tu puerta por la tarde.</p>
+            <p class="express__precio"><span data-express-precio>$ 16.000</span> por envío</p>
+            <a class="boton" href="cotizar.html">Cotizar con entrega hoy</a>
+          </div>
+          <svg class="ruta" id="ruta" viewBox="0 0 480 300" role="img" aria-labelledby="ruta-titulo">
+            <title id="ruta-titulo">Recorrido de una entrega express desde nuestro taller hasta tu casa en Bogotá</title>
+            <g class="ruta__calles">
+              <path d="M0 40H480M0 95H480M0 150H480M0 205H480M0 260H480"/>
+              <path d="M40 0V300M110 0V300M180 0V300M250 0V300M320 0V300M390 0V300"/>
+            </g>
+            <g class="ruta__avenidas">
+              <path d="M0 150H480M180 0V300"/>
+            </g>
+            <path class="ruta__cerros" d="M420 300C430 250 455 240 440 190S470 140 450 90 470 30 462 0H480V300Z"/>
+            <text class="ruta__etiqueta" x="472" y="290" text-anchor="end">Cerros</text>
+            <path class="ruta__camino-fondo" d="M40 260H110V205H250V95H390V40"/>
+            <path class="ruta__camino" id="ruta-camino" d="M40 260H110V205H250V95H390V40" pathLength="100"/>
+            <g class="ruta__pin">
+              <circle cx="40" cy="260" r="9"/>
+              <text x="54" y="285">Taller</text>
+            </g>
+            <g class="ruta__pin ruta__pin--destino">
+              <circle cx="390" cy="40" r="9"/>
+              <circle class="ruta__onda" cx="390" cy="40" r="9"/>
+              <text x="376" y="24" text-anchor="end">Tu casa</text>
+            </g>
+            <g class="ruta__paquete">
+              <rect x="-11" y="-11" width="22" height="22" rx="3"/>
+              <path d="M-11 -3H11M0 -11V-3"/>
+              <animateMotion id="ruta-anim" dur="4.5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.8;1" calcMode="linear">
+                <mpath href="#ruta-camino"/>
+              </animateMotion>
+            </g>
+          </svg>
+        </div>
         <div class="zonas" id="zonas"></div>
         <p class="nota">Tiempos contados desde que la pieza sale del taller. En Bogotá también puedes recoger tu pedido sin costo.</p>
+      </div>
+    </section>
+
+    <section class="seccion" id="volumen" aria-labelledby="titulo-volumen">
+      <div class="contenedor volumen">
+        <div>
+          <h2 id="titulo-volumen">Más piezas, menos precio por unidad</h2>
+          <p>Para emprendimientos, colegios, universidades y empresas: repuestos, llaveros, empaques, maquetas y lotes de piezas iguales. El descuento se aplica solo en el cotizador.</p>
+          <a class="boton boton--borde" href="cotizar.html">Cotizar un lote</a>
+        </div>
+        <ol class="escalones" id="escalones" aria-label="Descuentos por cantidad"></ol>
       </div>
     </section>
 
@@ -161,8 +266,12 @@
             <p>Es un estimado muy cercano. Al revisar tu archivo te confirmamos el valor final por correo o WhatsApp antes de cobrar o imprimir.</p>
           </details>
           <details>
+            <summary>¿Cómo sé en qué va mi pedido?</summary>
+            <p>Al enviar la cotización te llega un correo con tu código de pedido. Escríbelo en <a href="pedido.html">Ver mi pedido</a> y verás cada etapa: pago, impresión, control de calidad y envío, con el número de guía.</p>
+          </details>
+          <details>
             <summary>¿Cuánto tarda mi pedido?</summary>
-            <p>La mayoría de pedidos se imprimen en 1 a 3 días hábiles. Después se suma el tiempo de envío de tu zona.</p>
+            <p>La mayoría de pedidos se imprimen en 1 a 3 días hábiles. Después se suma el tiempo de envío de tu zona. En Bogotá, con envío express, la recibes el mismo día en que esté lista si sale antes de las 12 m.</p>
           </details>
           <details>
             <summary>¿Mi diseño está protegido?</summary>
@@ -191,8 +300,9 @@
           <h2>Sitio</h2>
           <ul>
             <li><a href="cotizar.html">Cotizar</a></li>
-            <li><a href="#materiales">Materiales</a></li>
-            <li><a href="#envios">Envíos</a></li>
+            <li><a href="pedido.html">Ver mi pedido</a></li>
+            <li><a href="#proceso">Cómo funciona</a></li>
+            <li><a href="#preguntas">Preguntas frecuentes</a></li>
           </ul>
         </div>
         <div>

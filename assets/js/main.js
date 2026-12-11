@@ -84,10 +84,54 @@
     });
   }
 
+  // Asistente: ¿qué material pedir?
+  var formElegir = document.getElementById('elegir-form');
+  if (C && formElegir) {
+    var RAZONES = {
+      tpu: 'Es flexible como el caucho: ideal para fundas, topes, empaques y piezas que reciben golpes.',
+      abs: 'Aguanta hasta unos 95 °C sin deformarse, así que sirve dentro de un carro al sol o cerca de motores.',
+      petg: 'Resiste la humedad, el sol y el uso diario sin volverse quebradizo. Es el más equilibrado para piezas funcionales.',
+      pla: 'Da el mejor detalle y es el más económico. Perfecto para piezas que no estarán al sol ni al calor.'
+    };
+    var recomendar = function () {
+      var v = function (n) { var r = formElegir.querySelector('input[name="' + n + '"]:checked'); return r ? r.value : ''; };
+      var mat = v('flexible') === 'si' ? 'tpu'
+        : v('lugar') === 'calor' ? 'abs'
+        : (v('lugar') === 'exterior' || v('prioridad') === 'uso') ? 'petg' : 'pla';
+      var m = C.materiales[mat];
+      document.getElementById('rec-material').textContent = m.nombre;
+      document.getElementById('rec-razon').textContent = RAZONES[mat] + ' Desde ' + pesos.format(m.precioGramo) + ' por gramo.';
+      var b = document.getElementById('rec-boton');
+      b.textContent = 'Cotizar en ' + m.nombre;
+      b.href = 'cotizar.html?material=' + mat;
+      var caja = document.getElementById('recomendacion');
+      caja.classList.remove('recomendacion--nueva'); void caja.offsetWidth; caja.classList.add('recomendacion--nueva');
+    };
+    formElegir.addEventListener('change', recomendar);
+    formElegir.addEventListener('submit', function (e) { e.preventDefault(); });
+    recomendar();
+  }
+
+  // Precio del envío express y escalones de descuento
+  if (C) {
+    document.querySelectorAll('[data-express-precio]').forEach(function (n) { n.textContent = pesos.format(C.zonasEnvio.express.base); });
+    var escalones = document.getElementById('escalones');
+    if (escalones) {
+      C.descuentos.slice().reverse().forEach(function (d, i) {
+        var li = el('li', { 'class': 'escalon escalon--' + (i + 1) });
+        li.appendChild(el('strong', null, Math.round(d.porcentaje * 100) + ' %'));
+        li.appendChild(el('span', null, 'desde ' + d.desde + ' piezas'));
+        escalones.appendChild(li);
+      });
+    }
+  }
+
   // Videos: no se reproducen si la persona prefiere menos movimiento,
   // y se pausan cuando no están en pantalla (ahorra datos y batería).
   var reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var videos = document.querySelectorAll('video[data-auto]');
+  var ruta = document.getElementById('ruta');
+  if (ruta && reducir && ruta.pauseAnimations) { ruta.setCurrentTime(3.6); ruta.pauseAnimations(); }
   if (reducir) {
     videos.forEach(function (v) { v.removeAttribute('autoplay'); v.pause(); v.setAttribute('controls', ''); });
   } else if ('IntersectionObserver' in window) {
