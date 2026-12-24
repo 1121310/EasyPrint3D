@@ -5,37 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Cotizar impresión 3D | EasyPrint 3D</title>
+  <title>Cotizar una impresión 3D | EasyPrint 3D</title>
   <meta name="description" content="Sube tu archivo STL, elige material, calidad y ciudad de envío, y mira el precio de tu impresión 3D al instante.">
-  <meta name="theme-color" content="#E8EBEE">
+  <meta name="theme-color" content="#FFC21A">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
-  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css">
-  <script src="assets/js/mantenimiento.js"></script>
-  <script src="assets/js/seguridad.js"></script>
-  <script src="assets/js/config.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
-  <script src="assets/js/stl.js" defer></script>
-  <script src="assets/js/precio.js" defer></script>
-  <script src="assets/js/pedido-codigo.js" defer></script>
-  <script src="assets/js/visor3d.js" defer></script>
-  <script src="assets/js/api.js" defer></script>
-  <script src="assets/js/cotizar.js" defer></script>
-  <script src="assets/js/visitas.js" defer></script>
+  <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261224">
+  <script src="assets/js/mantenimiento.js?v=20261224"></script>
+  <script src="assets/js/filamento.js?v=20261224"></script>
+  <script src="assets/js/seguridad.js?v=20261224"></script>
+  <script src="assets/js/config.js?v=20261224" defer></script>
+  <script src="assets/js/main.js?v=20261224" defer></script>
+  <script src="assets/js/stl.js?v=20261224" defer></script>
+  <script src="assets/js/precio.js?v=20261224" defer></script>
+  <script src="assets/js/pedido-codigo.js?v=20261224" defer></script>
+  <script src="assets/js/visor3d.js?v=20261224" defer></script>
+  <script src="assets/js/api.js?v=20261224" defer></script>
+  <script src="assets/js/cotizar.js?v=20261224" defer></script>
+  <script src="assets/js/visitas.js?v=20261224" defer></script>
 </head>
 <body class="con-barra">
   <a class="salto" href="#cotizacion">Saltar al formulario</a>
 
-  <header class="barra">
+  <header class="barra barra--fil">
     <div class="contenedor barra__fila">
-      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
-        <img src="assets/img/logo.png" alt="" width="30" height="36">
-        <span>EasyPrint 3D</span>
-      </a>
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio"><img src="assets/img/logo.png" alt="" width="28" height="33"><span>EasyPrint 3D</span></a>
       <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <ul class="menu" id="menu">
         <li><a href="index.html#materiales">Materiales</a></li>
-        <li><a href="index.html#guia">Prepara tu archivo</a></li>
         <li><a href="index.html#envios">Envíos</a></li>
         <li><a href="pedido.html">Ver mi pedido</a></li>
         <li><a href="cuenta.html">Mi cuenta</a></li>
@@ -45,10 +42,10 @@
   </header>
 
   <main>
-    <div class="cotizador-cabeza">
+    <div class="cabeza">
       <div class="contenedor">
-        <h1>Cotiza tu impresión 3D</h1>
-        <p>Completa los pasos y el precio se actualiza mientras eliges. Al enviar, revisamos tu archivo y te confirmamos el valor final antes de imprimir.</p>
+        <h1>¿Cuánto cuesta tu pieza?</h1>
+        <p>El precio cambia mientras eliges. Al enviar, revisamos el archivo y te confirmamos el valor final antes de cobrarte.</p>
       </div>
     </div>
 
@@ -69,20 +66,20 @@
         </div>
 
         <fieldset class="bloque">
-          <legend>1. Tu modelo</legend>
-          <p class="bloque__ayuda">Con un archivo STL calculamos el volumen exacto. El archivo se analiza aquí mismo y solo se envía cuando mandes la cotización.</p>
+          <legend>1. Tu pieza</legend>
+          <p class="bloque__ayuda">Con un STL calculamos el volumen exacto. Tu archivo se queda en tu equipo hasta que envíes la cotización.</p>
           <div class="archivo" id="zona-archivo">
             <input type="file" id="archivo" name="attachment" accept=".stl,.obj,.3mf,.step,.stp" aria-describedby="archivo-pista archivo-info">
-            <strong>Arrastra tu archivo aquí o haz clic para elegirlo</strong>
-            <span id="archivo-pista">STL, OBJ, 3MF o STEP, máximo 10 MB</span>
+            <strong>Suelta tu archivo aquí</strong>
+            <span id="archivo-pista">o toca para buscarlo. STL, OBJ, 3MF o STEP de hasta 10 MB</span>
           </div>
           <div class="archivo-info" id="archivo-info" role="status" aria-live="polite" hidden></div>
           <figure class="visor" id="visor" hidden>
             <canvas id="visor-lienzo" tabindex="0" role="img" aria-label="Vista 3D de tu modelo sobre la cama de impresión. Usa las flechas para girarlo."></canvas>
-            <figcaption>Así se verá tu pieza en el color y la calidad que elijas. Arrastra para girarla; acércate con la rueda o pellizcando para ver las capas.</figcaption>
+            <figcaption>Tu pieza en el color y la calidad que elijas. Arrástrala para girarla y acércate para ver las capas.</figcaption>
           </figure>
 
-          <p class="separador-o">o escribe las medidas aproximadas</p>
+          <p class="separador-o" id="medidas">¿Sin archivo? Escribe las medidas aproximadas</p>
 
           <div class="campos campos--3">
             <div class="campo">
@@ -104,28 +101,31 @@
         </fieldset>
 
         <fieldset class="bloque">
-          <legend>2. Material y calidad</legend>
+          <legend>2. Cómo la quieres</legend>
           <div class="campo campo--ancho">
             <span class="etiqueta" id="et-material">Material</span>
             <div class="opciones" role="radiogroup" aria-labelledby="et-material" id="opciones-material"></div>
           </div>
           <div class="campo campo--ancho">
-            <span class="etiqueta" id="et-calidad">Calidad de impresión</span>
+            <span class="etiqueta" id="et-calidad">Calidad</span>
             <div class="opciones" role="radiogroup" aria-labelledby="et-calidad" id="opciones-calidad"></div>
-            <span class="campo__pista">Una capa más fina da superficies más lisas, pero toma más tiempo de máquina.</span>
+            <span class="campo__pista">Entre más fina la capa, más lisa la superficie y más larga la impresión.</span>
           </div>
           <div class="campos">
             <div class="campo">
-              <label for="relleno">Relleno interno</label>
+              <label for="relleno">Qué tan llena por dentro</label>
+              <div class="relleno"><svg viewBox="0 0 130 130" id="relleno-dibujo" aria-hidden="true"></svg>
               <div class="rango">
                 <input type="range" id="relleno" name="relleno_pct" min="10" max="100" step="5" value="20" aria-describedby="relleno-pista">
                 <output for="relleno" id="relleno-valor">20 %</output>
               </div>
-              <span class="campo__pista" id="relleno-pista">20 % sirve para casi todo. Sube a 50 % o más si la pieza va a soportar carga.</span>
+              </div>
+              <span class="campo__pista" id="relleno-pista">Con 20 % basta casi siempre. Si va a cargar peso, sube a 50 % o más.</span>
             </div>
             <div class="campo">
-              <label for="color">Color</label>
-              <select id="color" name="color">
+              <span class="etiqueta" id="et-color">Color: <span class="opcional" id="color-nombre">Negro</span></span>
+              <div class="colores" id="colores" role="radiogroup" aria-labelledby="et-color"></div>
+              <select class="solo-lectores" id="color" name="color" tabindex="-1" aria-hidden="true">
                 <option>Negro</option><option>Blanco</option><option>Gris</option><option>Rojo</option>
                 <option>Azul</option><option>Verde</option><option>Amarillo</option><option>Otro (lo indico en el mensaje)</option>
               </select>
@@ -134,12 +134,12 @@
         </fieldset>
 
         <fieldset class="bloque">
-          <legend>3. Cantidad y acabado</legend>
+          <legend>3. Cuántas</legend>
           <div class="campos">
             <div class="campo">
-              <label for="cantidad">Cantidad de piezas</label>
+              <label for="cantidad">Piezas iguales</label>
               <input type="number" id="cantidad" name="cantidad" min="1" max="500" step="1" value="1" inputmode="numeric" aria-describedby="cantidad-pista">
-              <span class="campo__pista" id="cantidad-pista">Descuento desde 5 unidades.</span>
+              <span class="campo__pista" id="cantidad-pista">Desde 5 hay descuento.</span>
               <span class="campo__error" id="cantidad-error"></span>
             </div>
             <div class="campo">
@@ -150,7 +150,7 @@
         </fieldset>
 
         <fieldset class="bloque">
-          <legend>4. Envío</legend>
+          <legend>4. A dónde va</legend>
           <div class="campos">
             <div class="campo">
               <label for="departamento">Departamento</label>
@@ -173,7 +173,7 @@
         </fieldset>
 
         <fieldset class="bloque" id="datos">
-          <legend>5. Tus datos</legend>
+          <legend>5. Quién la recibe</legend>
           <p class="bloque__ayuda" id="aviso-cuenta" hidden>Tienes la sesión abierta: este pedido quedará guardado en <a href="mi-cuenta.html">Mi cuenta</a>.</p>
           <div class="campos">
             <div class="campo">
@@ -203,16 +203,16 @@
       </form>
 
       <aside class="resumen" id="resumen" aria-labelledby="titulo-resumen">
-        <h2 id="titulo-resumen">Tu cotización</h2>
+        <h2 id="titulo-resumen">La cuenta</h2>
         <dl class="resumen__filas" id="resumen-filas"></dl>
         <div class="resumen__total">
           <span id="total-etiqueta">Total estimado sin envío</span>
           <output id="total" form="cotizacion" aria-live="polite">$ 0</output>
         </div>
-        <button class="boton" type="submit" form="cotizacion" id="enviar">Enviar cotización</button>
-        <button class="boton boton--borde" type="button" id="copiar">Copiar resumen</button>
-        <a class="boton boton--borde" id="whatsapp" href="#" target="_blank" rel="noopener noreferrer" hidden>Pedir por WhatsApp</a>
-        <p class="resumen__nota">Precio estimado en pesos colombianos. Te confirmamos el valor final al revisar el archivo, antes de cobrar.</p>
+        <button class="boton boton--fil" type="submit" form="cotizacion" id="enviar">Enviar cotización</button>
+        <button class="boton boton--borde-claro" type="button" id="copiar">Copiar resumen</button>
+        <a class="boton boton--borde-claro" id="whatsapp" href="#" target="_blank" rel="noopener noreferrer" hidden>Pedir por WhatsApp</a>
+        <p class="resumen__nota">Estimado en pesos colombianos. No se cobra nada al enviar.</p>
       </aside>
     </div>
 
@@ -224,7 +224,32 @@
 
   <footer class="pie">
     <div class="contenedor">
-      <p class="pie__legal">© <span data-anio>2026</span> EasyPrint3D S.A.S. Tus datos se usan solo para responder esta cotización.</p>
+      <div class="pie__grid">
+        <div>
+          <p class="pie__frase">Un solo taller, en Bogotá, donde una persona revisa cada pieza.</p>
+          <a class="boton boton--fil" href="cotizar.html">Cotizar una pieza</a>
+        </div>
+        <div class="pie__enlaces">
+          <ul>
+            <li><a href="index.html#materiales">Materiales</a></li>
+            <li><a href="index.html#guia">Prepara tu archivo</a></li>
+            <li><a href="index.html#envios">Envíos</a></li>
+            <li><a href="index.html#preguntas">Preguntas</a></li>
+          </ul>
+          <ul>
+            <li><a href="pedido.html">Ver mi pedido</a></li>
+            <li><a href="cuenta.html">Mi cuenta</a></li>
+            <li><a href="privacidad.html">Tus datos</a></li>
+            <li><a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">Instagram</a></li>
+            <li><a data-whatsapp rel="noopener noreferrer" target="_blank" href="#" hidden>WhatsApp</a></li>
+          </ul>
+        </div>
+      </div>
+      <svg class="cordon" viewBox="0 0 1200 210" aria-hidden="true" focusable="false"><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text></svg>
+      <div class="pie__base">
+        <p>© <span data-anio>2026</span> EasyPrint3D S.A.S.</p>
+        <div class="pie__filamento"><span>Cambia el filamento de la página</span><div class="carretes" data-carretes role="group" aria-label="Color de la página"></div></div>
+      </div>
     </div>
   </footer>
 </body>

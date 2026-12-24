@@ -45,7 +45,7 @@ for (const archivo of HTML) {
   });
 
   test(`${nombre}: carga la protección anti-iframes`, () => {
-    assert.match(html, /<script src="(\.\.\/)?assets\/js\/seguridad\.js"><\/script>/);
+    assert.match(html, /<script src="(\.\.\/)?assets\/js\/seguridad\.js(\?v=\d+)?"><\/script>/);
   });
 
   test(`${nombre}: sin scripts ni estilos en línea`, () => {

@@ -50,18 +50,36 @@
     });
   }
 
-  // Tabla de materiales (precios salen de config.js)
-  var cuerpoMateriales = document.getElementById('tabla-materiales');
-  if (C && cuerpoMateriales) {
+  // Una pieza de capas apiladas: cada capa hecha es una etapa cumplida
+  window.EPCapas = function (hechas, total) {
+    var caja = el('div', { 'class': 'capas', 'aria-hidden': 'true' });
+    for (var i = 0; i < total; i++) caja.appendChild(el('span', i < hechas ? { 'data-hecha': '' } : null));
+    return caja;
+  };
+  function svg(tag, attrs, padre) {
+    var n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    if (padre) padre.appendChild(n);
+    return n;
+  }
+
+  // Materiales: el largo del cordón es la temperatura que aguanta (datos de config.js)
+  var listaMateriales = document.getElementById('materiales-lista');
+  if (C && listaMateriales) {
+    var grados = function (m) { return Number((m.calor.match(/\d+/) || [0])[0]); };
+    var tope = Math.max.apply(null, Object.keys(C.materiales).map(function (k) { return grados(C.materiales[k]); }));
     Object.keys(C.materiales).forEach(function (k) {
-      var m = C.materiales[k];
-      var fila = el('tr');
-      fila.appendChild(el('th', { scope: 'row' }, m.nombre));
-      fila.appendChild(el('td', { 'data-etiqueta': 'Ideal para' }, m.uso));
-      fila.appendChild(el('td', { 'data-etiqueta': 'Calor' }, m.calor));
-      fila.appendChild(el('td', { 'data-etiqueta': 'Acabado' }, m.acabado));
-      fila.appendChild(el('td', { 'class': 'num', 'data-etiqueta': 'Precio' }, pesos.format(m.precioGramo) + ' / g'));
-      cuerpoMateriales.appendChild(fila);
+      var m = C.materiales[k], a = el('a', { 'class': 'material' });
+      a.href = 'cotizar.html?material=' + k;
+      a.appendChild(el('span', { 'class': 'material__nombre' }, m.nombre));
+      var pista = el('span', { 'class': 'material__cordon' }), c = el('span', null, grados(m) + ' °C');
+      c.style.width = (grados(m) / tope * 100) + '%';
+      pista.appendChild(c);
+      a.appendChild(pista);
+      a.appendChild(el('span', { 'class': 'material__precio' }, pesos.format(m.precioGramo) + ' / g'));
+      a.appendChild(el('span', { 'class': 'material__uso' }, m.uso + '. ' + m.acabado + '.'));
+      a.appendChild(el('span', { 'class': 'material__pedir' }, 'Cotizar'));
+      listaMateriales.appendChild(a);
     });
   }
 
@@ -69,38 +87,33 @@
   var zonas = document.getElementById('zonas');
   if (C && zonas) {
     var porZona = {};
-    Object.keys(C.departamentos).forEach(function (d) {
-      var z = C.departamentos[d];
-      (porZona[z] = porZona[z] || []).push(d);
-    });
-    ['bogota', 'centro', 'nacional', 'especial'].forEach(function (k) {
-      var z = C.zonasEnvio[k];
-      var caja = el('div', { 'class': 'zona' });
-      caja.appendChild(el('h3', null, z.nombre));
+    Object.keys(C.departamentos).forEach(function (d) { var z = C.departamentos[d]; (porZona[z] = porZona[z] || []).push(d); });
+    ['recoger', 'bogota', 'express', 'centro', 'nacional', 'especial'].forEach(function (k) {
+      var z = C.zonasEnvio[k], caja = el('div', { 'class': 'zona' });
+      caja.appendChild(el('h4', null, z.nombre));
       if (z.publico === false) {
         caja.setAttribute('data-espera', 'true');
         caja.appendChild(el('p', { 'class': 'zona__precio' }, 'Por confirmar'));
-        caja.appendChild(el('p', { 'class': 'zona__dias' }, 'Te cotizamos el envío por correo'));
+        caja.appendChild(el('p', null, (porZona[k] || []).sort(function (x, y) { return x.localeCompare(y, 'es'); }).join(', ')));
       } else {
-        caja.appendChild(el('p', { 'class': 'zona__precio' }, 'Desde ' + pesos.format(z.base)));
-        caja.appendChild(el('p', { 'class': 'zona__dias' }, z.dias));
+        caja.appendChild(el('p', { 'class': 'zona__precio' }, z.base ? 'Desde ' + pesos.format(z.base) : 'Gratis'));
+        caja.appendChild(el('p', null, z.dias));
       }
-      if (k !== 'bogota') caja.appendChild(el('p', { 'class': 'zona__deptos' }, (porZona[k] || []).sort().join(', ')));
       zonas.appendChild(caja);
     });
   }
 
-  // Asistente: ¿qué material pedir?
+  // La frase que recomienda material
   var formElegir = document.getElementById('elegir-form');
   if (C && formElegir) {
     var RAZONES = {
-      tpu: 'Es flexible como el caucho: ideal para fundas, topes, empaques y piezas que reciben golpes.',
-      abs: 'Aguanta hasta unos 95 °C sin deformarse, así que sirve dentro de un carro al sol o cerca de motores.',
-      petg: 'Resiste la humedad, el sol y el uso diario sin volverse quebradizo. Es el más equilibrado para piezas funcionales.',
-      pla: 'Da el mejor detalle y es el más económico. Perfecto para piezas que no estarán al sol ni al calor.'
+      tpu: 'Se dobla como el caucho y vuelve a su forma. Sirve para fundas, topes y empaques.',
+      abs: 'Aguanta hasta unos 95 °C sin deformarse, así que va bien cerca de motores o dentro del carro.',
+      petg: 'Resiste agua, sol y uso diario sin volverse quebradizo. Es el más equilibrado para piezas que trabajan.',
+      pla: 'Da el mejor detalle y es el más económico, siempre que la pieza no esté al sol ni al calor.'
     };
     var recomendar = function () {
-      var v = function (n) { var r = formElegir.querySelector('input[name="' + n + '"]:checked'); return r ? r.value : ''; };
+      var v = function (n) { return formElegir.elements[n].value; };
       var mat = v('flexible') === 'si' ? 'tpu'
         : v('lugar') === 'calor' ? 'abs'
         : (v('lugar') === 'exterior' || v('prioridad') === 'uso') ? 'petg' : 'pla';
@@ -118,17 +131,37 @@
     recomendar();
   }
 
-  // Precio del envío express y escalones de descuento
-  if (C) {
-    var escalones = document.getElementById('escalones');
-    if (escalones) {
-      C.descuentos.slice().reverse().forEach(function (d, i) {
-        var li = el('li', { 'class': 'escalon escalon--' + (i + 1) });
-        li.appendChild(el('strong', null, Math.round(d.porcentaje * 100) + ' %'));
-        li.appendChild(el('span', null, 'desde ' + d.desde + ' piezas'));
-        escalones.appendChild(li);
+  // Descuentos: se dibujan tantos cubos como piezas pide cada escalón
+  var escalones = document.getElementById('escalones');
+  if (C && escalones) {
+    C.descuentos.slice().reverse().forEach(function (d) {
+      var li = el('li', { 'class': 'escalon' });
+      var base = d.desde >= 25 ? 3 : 2, puestos = [], z = 0;
+      while (puestos.length < d.desde) {
+        for (var y = 0; y < base; y++) for (var x = 0; x < base; x++) if (puestos.length < d.desde) puestos.push([x, y, z]);
+        z++;
+      }
+      var L = 26, k = L * 0.866, alto = base * L + z * L + 6;
+      var s = svg('svg', { viewBox: (-3 * k - 3) + ' ' + (-z * L - 3) + ' ' + (6 * k + 6) + ' ' + alto, 'aria-hidden': 'true' });
+      puestos.forEach(function (p) {
+        var cx = (p[0] - p[1]) * k, cy = (p[0] + p[1]) * L / 2 - p[2] * L, q = function (a) { return a.map(function (o) { return (cx + o[0]) + ',' + (cy + o[1]); }).join(' '); };
+        svg('polygon', { 'class': 'cubo-a', points: q([[0, -L], [k, -L / 2], [0, 0], [-k, -L / 2]]) }, s);
+        svg('polygon', { 'class': 'cubo-b', points: q([[-k, -L / 2], [0, 0], [0, L], [-k, L / 2]]) }, s);
+        svg('polygon', { 'class': 'cubo-c', points: q([[k, -L / 2], [0, 0], [0, L], [k, L / 2]]) }, s);
       });
-    }
+      li.appendChild(s);
+      li.appendChild(el('strong', null, '−' + Math.round(d.porcentaje * 100) + ' %'));
+      li.appendChild(el('span', null, 'desde ' + d.desde + ' piezas'));
+      escalones.appendChild(li);
+    });
+  }
+
+  // El hilo del proceso se dibuja al llegar a él
+  var hilo = document.getElementById('hilo');
+  if (hilo && 'IntersectionObserver' in window) {
+    hilo.setAttribute('data-dibujar', 'no');
+    var oh = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { hilo.setAttribute('data-dibujar', 'si'); oh.disconnect(); } }, { threshold: 0.25 });
+    oh.observe(hilo);
   }
 
   // Videos: no se reproducen si la persona prefiere menos movimiento,

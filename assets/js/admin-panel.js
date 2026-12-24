@@ -43,29 +43,60 @@
   }
   tabs.forEach(function (t) { $('tab-' + t).addEventListener('click', function () { pestana(t); }); });
   $('pestanas').addEventListener('keydown', function (e) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(e.key) < 0) return;
+    e.preventDefault();
     var i = tabs.findIndex(function (t) { return $('tab-' + t).getAttribute('aria-selected') === 'true'; });
-    var n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    var n = tabs[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : tabs.length - 1)) % tabs.length];
     pestana(n); $('tab-' + n).focus();
   });
 
   // ---------- Resumen ----------
   function cargarResumen() {
     return A.get('admin/resumen').then(function (r) {
-      $('ind-pedidos').textContent = r.pedidos;
-      $('ind-recibidos').textContent = r.porEstado.recibido || 0;
-      $('ind-impresion').textContent = (r.porEstado.confirmado || 0) + (r.porEstado.impresion || 0) + (r.porEstado.calidad || 0);
-      $('ind-enviados').textContent = r.porEstado.enviado || 0;
-      $('ind-usuarios').textContent = r.usuarios;
-      $('ind-integridad').textContent = r.auditoria.ok ? 'Íntegro' : '¡Alterado!';
-      $('ind-integridad-caja').setAttribute('data-tipo', r.auditoria.ok ? 'ok' : 'error');
+      $('ind-pedidos').textContent = r.pedidos || '';
+      $('ind-usuarios').textContent = r.usuarios || '';
+      $('ind-integridad').textContent = r.auditoria.ok ? '' : 'Alterada';
+      $('ind-integridad').setAttribute('data-tipo', r.auditoria.ok ? 'ok' : 'error');
+      pintarEtapas(r.porEstado, r.pedidos);
     });
   }
 
   // ---------- Pedidos ----------
+  var filtro = '', abierto = '';
+  function contar(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+  function pintarEtapas(por, total) {
+    var frases = [];
+    if (por.recibido) frases.push(contar(por.recibido, 'pedido por revisar', 'pedidos por revisar'));
+    if (por.confirmado) frases.push(contar(por.confirmado, 'por imprimir', 'por imprimir'));
+    if (por.calidad) frases.push(contar(por.calidad, 'por despachar', 'por despachar'));
+    $('pendientes').textContent = frases.length
+      ? 'Tienes ' + (frases.length > 1 ? frases.slice(0, -1).join(', ') + ' y ' + frases[frases.length - 1] : frases[0])
+      : total ? 'Estás al día: nada por revisar ni despachar' : 'Aquí van a llegar tus pedidos';
+    var caja = $('etapas');
+    caja.textContent = '';
+    [''].concat(Object.keys(NOMBRES)).forEach(function (e) {
+      var n = e ? por[e] || 0 : total;
+      var b = el('button', { type: 'button', 'aria-pressed': String(filtro === e), 'data-vacio': String(!n) });
+      b.appendChild(el('strong', null, String(n)));
+      b.appendChild(document.createTextNode(e ? NOMBRES[e] : 'Todos'));
+      b.addEventListener('click', function () {
+        filtro = e;
+        Array.prototype.forEach.call(caja.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        pintarPedidos();
+      });
+      caja.appendChild(b);
+    });
+  }
+  function etapa(e) {
+    var s = el('span', { 'class': 'etapa' }), i = el('i', { 'aria-hidden': 'true' }), n = P.ESTADOS.indexOf(e);
+    P.ESTADOS.forEach(function (x, k) { i.appendChild(el('b', k <= n ? { 'data-hecha': '' } : null)); });
+    s.appendChild(i);
+    s.appendChild(document.createTextNode(NOMBRES[e] || e));
+    return s;
+  }
   function pintarPedidos() {
     var q = $('filtro-texto').value.trim().toLowerCase();
-    var est = $('filtro-estado').value;
+    var est = filtro;
     var cuerpo = $('tabla-pedidos');
     cuerpo.textContent = '';
     var visibles = pedidos.filter(function (p) {
@@ -73,15 +104,15 @@
       return (!est || p.estado === est) && (!q || p.codigo.toLowerCase().indexOf(q) >= 0 || cliente.indexOf(q) >= 0 || (p.guia || '').toLowerCase().indexOf(q) >= 0);
     });
     visibles.forEach(function (p) {
-      var tr = el('tr', { tabindex: '0', 'data-codigo': p.codigo });
+      var tr = el('tr', { tabindex: '0', 'data-codigo': p.codigo, 'aria-selected': String(p.codigo === abierto) });
       tr.appendChild(el('td', { 'class': 'mono' }, p.codigo));
       tr.appendChild(el('td', null, p.cliente ? p.cliente.nombre : 'Sin cuenta'));
       var td = el('td');
-      td.appendChild(el('span', { 'class': 'insignia', 'data-estado': p.estado }, NOMBRES[p.estado] || p.estado));
+      td.appendChild(etapa(p.estado));
       tr.appendChild(td);
       tr.appendChild(el('td', null, p.creado ? fechaCorta.format(new Date(p.creado)) : ''));
-      tr.appendChild(el('td', null, p.guia || '—'));
-      etiquetar(tr, ['Código', 'Cliente', 'Estado', 'Desde', 'Guía']);
+      tr.appendChild(el('td', null, p.guia || 'Sin guía'));
+      etiquetar(tr, ['Código', 'Cliente', 'Etapa', 'Llegó', 'Guía']);
       tr.addEventListener('click', function () { editar(p); });
       tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') editar(p); });
       cuerpo.appendChild(tr);
@@ -94,7 +125,6 @@
       if (!estados.length) {
         estados = r.estados;
         estados.forEach(function (e) {
-          $('filtro-estado').appendChild(el('option', { value: e }, NOMBRES[e] || e));
           $('pedido-estado').appendChild(el('option', { value: e }, NOMBRES[e] || e));
         });
       }
@@ -102,10 +132,11 @@
     });
   }
   $('filtro-texto').addEventListener('input', pintarPedidos);
-  $('filtro-estado').addEventListener('change', pintarPedidos);
 
   function editar(p) {
-    $('editor-titulo').textContent = 'Editar ' + p.codigo;
+    abierto = p.codigo;
+    document.querySelectorAll('#tabla-pedidos tr').forEach(function (t) { t.setAttribute('aria-selected', String(t.getAttribute('data-codigo') === abierto)); });
+    $('editor-titulo').textContent = p.cliente ? 'Pedido de ' + p.cliente.nombre.split(' ')[0] : 'Pedido sin cuenta';
     $('pedido-codigo').value = p.codigo;
     $('pedido-estado').value = p.estado;
     $('pedido-transportadora').value = p.transportadora || '';
@@ -135,8 +166,9 @@
     b.disabled = true;
     A.post('admin/pedido', datos).then(function (r) {
       $('pedido-mensaje').setAttribute('data-tipo', 'ok');
-      $('pedido-mensaje').textContent = 'Guardado. El cliente ya lo ve en su cuenta.';
-      $('editor-titulo').textContent = 'Editar ' + r.pedido.codigo;
+      $('pedido-mensaje').textContent = 'Guardado. El cliente ya lo puede ver.';
+      abierto = r.pedido.codigo;
+      $('editor-titulo').textContent = r.pedido.cliente ? 'Pedido de ' + r.pedido.cliente.nombre.split(' ')[0] : 'Pedido sin cuenta';
       return Promise.all([cargarPedidos(), cargarResumen()]);
     }).catch(function (err) {
       if (err.status === 401) return fallo(err);
@@ -163,7 +195,7 @@
         tr.appendChild(el('td', null, String(u.pedidos)));
         tr.appendChild(el('td', null, u.dosPasos ? 'Sí' : 'No'));
         tr.appendChild(el('td', null, u.ultimoAcceso ? fechaHora.format(new Date(u.ultimoAcceso)) : 'Nunca'));
-        var acc = el('td', { 'class': 'acciones' });
+        var acc = el('td', { 'class': 'acciones-tabla' });
         if (u.rol !== 'admin') {
           var bloq = el('button', { type: 'button', 'class': 'enlace-boton' }, u.bloqueado ? 'Desbloquear' : 'Bloquear');
           bloq.addEventListener('click', function () {
@@ -205,7 +237,7 @@
         var li = el('li', { 'data-evento': e.evento });
         li.appendChild(el('time', null, fechaHora.format(new Date(e.fecha))));
         li.appendChild(el('strong', null, EVENTOS[e.evento] || e.evento));
-        li.appendChild(el('span', null, e.quien + (e.pedido ? ' · ' + e.pedido : '') + (e.ip ? ' · red ' + e.ip : '')));
+        li.appendChild(el('span', null, e.quien + (e.pedido ? ', ' + e.pedido : '') + (e.ip ? ', red ' + e.ip : '')));
         lista.appendChild(li);
       });
     }).catch(fallo);

@@ -6,28 +6,25 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
-  <link rel="stylesheet" href="assets/css/site.css">
-  <script src="assets/js/mantenimiento.js"></script>
-  <script src="assets/js/seguridad.js"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261224">
+  <script src="assets/js/mantenimiento.js?v=20261224"></script>
+  <script src="assets/js/filamento.js?v=20261224"></script>
+  <script src="assets/js/seguridad.js?v=20261224"></script>
   <meta name="robots" content="noindex">
   <title>Página no encontrada | EasyPrint 3D</title>
-  <script src="assets/js/visitas.js" defer></script>
+  <script src="assets/js/visitas.js?v=20261224" defer></script>
 </head>
 <body>
-  <main class="simple">
-    <video class="simple__fondo" autoplay muted loop playsinline poster="assets/media/notfound.jpg" aria-hidden="true">
-      <source src="assets/media/notfound.mp4" type="video/mp4">
-    </video>
-    <div class="simple__velo"></div>
-    <div class="tarjeta">
-      <img src="assets/img/logo.png" alt="EasyPrint 3D" width="44" height="52">
-      <h1>Esta página no existe</h1>
-      <p>Puede que el enlace esté mal escrito o que la página se haya movido.</p>
-      <div class="acciones">
-        <a class="boton" href="index.html">Ir al inicio</a>
-        <a class="boton boton--borde" href="cotizar.html">Cotizar una pieza</a>
+  <div class="mensaje-pagina">
+    <div class="contenedor barra__fila"><a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio"><img src="assets/img/logo.png" alt="" width="28" height="33"><span>EasyPrint 3D</span></a></div>
+    <main class="contenedor mensaje-pagina__caja">
+      <div class="mensaje-pagina__texto">
+        <h1>Se nos enredó el filamento</h1>
+        <p>Aquí no hay ninguna página. Puede que el enlace esté mal escrito o que la hayamos movido.</p>
+        <div class="acciones"><a class="boton" href="index.html">Ir al inicio</a><a class="boton boton--borde" href="cotizar.html">Cotizar una pieza</a></div>
       </div>
-    </div>
-  </main>
+      <svg class="enredo" viewBox="0 0 600 480" role="img" aria-label="Una impresión fallida: un enredo de filamento"><path d="M300 18Q300 120 278 235Q257 351 209 321Q162 291 161 257Q160 222 222 228Q285 234 278 237Q271 240 238 327Q205 414 264 417Q322 420 222 347Q123 275 169 277Q216 279 297 308Q378 337 359 333Q340 330 271 294Q202 258 278 269Q354 280 340 279Q326 277 365 272Q405 266 364 332Q323 398 342 409Q362 420 274 397Q186 373 188 298Q191 223 276 279Q362 335 382 348Q403 361 367 335Q331 310 385 312Q438 314 387 338Q336 362 349 374Q361 387 299 371Q237 355 195 302Q153 250 184 313Q214 376 208 336Q202 297 293 303Q384 309 351 348Q319 387 358 344Q397 302 320 359Q244 416 228 339Q213 263 215 301Q216 338 233 320Q249 302 253 359Q256 415 308 379Q360 344 349 374Q338 403 374 393Q410 382 339 309Q268 236 299 232Q329 229 279 257Q228 286 217 266Q206 246 195 233Q185 220 306 233Q426 246 343 338"/><rect x="60" y="440" width="480" height="20" rx="10"/></svg>
+    </main>
+  </div>
 </body>
 </html>

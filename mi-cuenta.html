@@ -7,34 +7,33 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Mi cuenta | EasyPrint 3D</title>
-  <meta name="theme-color" content="#E8EBEE">
+  <meta name="theme-color" content="#FFC21A">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
-  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css">
-  <link rel="stylesheet" href="assets/css/cuenta.css">
-  <script src="assets/js/mantenimiento.js"></script>
-  <script src="assets/js/seguridad.js"></script>
-  <script src="assets/js/config.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
-  <script src="assets/js/pedido-codigo.js" defer></script>
-  <script src="assets/js/api.js" defer></script>
-  <script src="assets/js/mi-cuenta.js" defer></script>
-  <script src="assets/js/visitas.js" defer></script>
+  <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261224">
+  <link rel="stylesheet" href="assets/css/cuenta.css?v=20261224">
+  <script src="assets/js/mantenimiento.js?v=20261224"></script>
+  <script src="assets/js/filamento.js?v=20261224"></script>
+  <script src="assets/js/seguridad.js?v=20261224"></script>
+  <script src="assets/js/config.js?v=20261224" defer></script>
+  <script src="assets/js/main.js?v=20261224" defer></script>
+  <script src="assets/js/pedido-codigo.js?v=20261224" defer></script>
+  <script src="assets/js/api.js?v=20261224" defer></script>
+  <script src="assets/js/mi-cuenta.js?v=20261224" defer></script>
+  <script src="assets/js/visitas.js?v=20261224" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
 
-  <header class="barra">
+  <header class="barra barra--fil">
     <div class="contenedor barra__fila">
-      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
-        <img src="assets/img/logo.png" alt="" width="30" height="36">
-        <span>EasyPrint 3D</span>
-      </a>
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio"><img src="assets/img/logo.png" alt="" width="28" height="33"><span>EasyPrint 3D</span></a>
       <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <ul class="menu" id="menu">
         <li><a href="index.html#materiales">Materiales</a></li>
         <li><a href="index.html#envios">Envíos</a></li>
-        <li><a href="mi-cuenta.html" aria-current="page">Mi cuenta</a></li>
+        <li><a href="pedido.html">Ver mi pedido</a></li>
+        <li><a href="cuenta.html" aria-current="page">Mi cuenta</a></li>
         <li><a class="boton boton--peq" href="cotizar.html">Cotizar</a></li>
       </ul>
     </div>
@@ -65,7 +64,7 @@
     <section class="contenedor seccion-cuenta" id="pedidos" aria-labelledby="pedidos-titulo">
       <div class="seccion-cuenta__cabeza">
         <h1 id="pedidos-titulo">Pedidos y envíos</h1>
-        <a class="boton boton--peq" href="cotizar.html">Nueva cotización</a>
+        <a class="boton" href="cotizar.html">Cotizar otra pieza</a>
       </div>
       <div class="resumen-pedidos" id="resumen-pedidos" hidden>
         <div><strong id="cuenta-activos">0</strong><span>en proceso</span></div>
@@ -74,17 +73,14 @@
       </div>
       <ul class="lista-pedidos" id="lista-pedidos" aria-live="polite"></ul>
       <div class="vacio" id="sin-pedidos" hidden>
-        <svg viewBox="0 0 120 80" width="120" height="80" aria-hidden="true">
-          <g fill="none" stroke="currentColor" stroke-width="2"><path d="M30 70h60"/><path d="M38 64h44" opacity=".8"/><path d="M44 58h32" opacity=".6"/><path d="M50 52h20" opacity=".4"/></g>
-          <path d="M58 20h4v18h-4z" fill="currentColor"/><path d="M52 14h16v6H52z" fill="currentColor"/>
-        </svg>
-        <h2>Aún no tienes pedidos guardados</h2>
-        <p>Cotiza tu primera pieza con la sesión abierta y quedará aquí sola, o agrega el código de una cotización que ya enviaste.</p>
+        <div class="capas" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div><h2>Aquí va tu primera pieza</h2>
+        <p>Cotiza con la sesión abierta y aparece sola. Si ya habías cotizado, agrega el código aquí abajo.</p></div>
       </div>
 
       <form class="vincular" id="form-vincular" novalidate>
         <div class="campo">
-          <label for="vincular-codigo">¿Tienes un código de pedido? Agrégalo a tu cuenta</label>
+          <label for="vincular-codigo">Agregar un pedido con su código</label>
           <div class="rastreo__fila">
             <input type="text" id="vincular-codigo" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EP-XXXXX-XXXXX">
             <button class="boton" type="submit">Agregar</button>
@@ -97,7 +93,7 @@
     <!-- Datos -->
     <section class="contenedor seccion-cuenta" id="datos" aria-labelledby="datos-titulo" hidden>
       <div class="seccion-cuenta__cabeza"><h1 id="datos-titulo">Datos de envío</h1></div>
-      <p class="seccion-cuenta__texto">Con estos datos llenamos la cotización por ti. Se guardan cifrados en nuestro servidor y nunca se comparten.</p>
+      <p class="seccion-cuenta__texto">Los escribimos por ti cada vez que cotices. Quedan cifrados en nuestro servidor.</p>
       <form class="tarjeta-form" id="form-perfil" novalidate>
         <div class="campos">
           <div class="campo"><label for="perfil-nombre">Nombre</label><input type="text" id="perfil-nombre" maxlength="60" autocomplete="name"></div>
@@ -115,7 +111,7 @@
       <div class="seccion-cuenta__cabeza"><h1 id="seguridad-titulo">Seguridad</h1></div>
 
       <div class="escudo" id="escudo">
-        <div class="escudo__medidor" aria-hidden="true"><span id="escudo-relleno"></span></div>
+        <div id="escudo-relleno"></div>
         <div>
           <h2 id="escudo-titulo">Nivel de protección</h2>
           <ul class="escudo__lista" id="escudo-lista"></ul>
@@ -127,7 +123,7 @@
           <h2 id="dos-pasos-titulo">Verificación en dos pasos</h2>
           <p id="dos-pasos-estado" class="seccion-cuenta__texto"></p>
           <div id="dos-pasos-apagado" hidden>
-            <p class="seccion-cuenta__texto">Aunque alguien sepa tu contraseña, sin tu celular no puede entrar.</p>
+            <p class="seccion-cuenta__texto">Aunque alguien descubra tu contraseña, sin tu celular no entra.</p>
             <button class="boton" type="button" id="dos-pasos-iniciar">Activar</button>
           </div>
           <div id="dos-pasos-configurar" hidden>

@@ -13,6 +13,38 @@
 
   function $(id) { return document.getElementById(id); }
 
+  function nodo(tag, attrs, padre) {
+    var n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    if (padre) padre.appendChild(n);
+    return n;
+  }
+  // La misma curva hecha con capas de distinto grosor: se ve el escalón que deja cada calidad
+  function dibujoCapas(capa) {
+    var s = nodo('svg', { viewBox: '0 0 120 54', 'class': 'capa-dibujo', 'aria-hidden': 'true', preserveAspectRatio: 'xMinYMax meet' });
+    var h = capa * 36, n = Math.floor(54 / h);
+    for (var i = 0; i < n; i++) {
+      var y = (i + 0.5) * h, w = 58 * Math.sqrt(Math.max(0, 1 - Math.pow(y / 56, 2)));
+      nodo('rect', { x: 60 - w, y: 54 - (i + 1) * h, width: w * 2, height: h * 0.84, rx: h * 0.42 }, s);
+    }
+    return s;
+  }
+  // Corte de la pieza: dos paredes y el relleno en ondas, más apretado entre más porcentaje
+  function dibujarRelleno(pct) {
+    var s = $('relleno-dibujo');
+    s.textContent = '';
+    nodo('rect', { x: 6, y: 6, width: 118, height: 118, rx: 22, 'class': 'relleno__fondo' }, s);
+    var c = nodo('clipPath', { id: 'corte-relleno' }, s);
+    nodo('rect', { x: 8, y: 8, width: 114, height: 114, rx: 20 }, c);
+    var g = nodo('g', { 'clip-path': 'url(#corte-relleno)' }, s), paso = 260 / pct, amp = Math.min(5, paso * 0.36);
+    for (var x = 8; x < 130; x += paso) {
+      var d = '';
+      for (var y = 0; y <= 130; y += 5) d += (d ? 'L' : 'M') + (x + amp * Math.sin(y / 9)).toFixed(1) + ' ' + y;
+      nodo('path', { d: d, 'class': 'relleno__hilo' }, g);
+    }
+    nodo('rect', { x: 6, y: 6, width: 118, height: 118, rx: 22, 'class': 'relleno__pared' }, s);
+  }
+
   // ---------- Construir opciones desde config.js ----------
   function tarjetas(contenedor, nombre, datos, detalle, marcado) {
     Object.keys(datos).forEach(function (k) {
@@ -20,6 +52,7 @@
       var inp = el('input', { type: 'radio', name: nombre, value: k });
       if (k === marcado) inp.checked = true;
       var caja = el('span');
+      if (datos[k].capa) caja.appendChild(dibujoCapas(datos[k].capa));
       caja.appendChild(el('strong', null, datos[k].nombre.split(' (')[0]));
       caja.appendChild(el('small', null, detalle(datos[k])));
       lab.appendChild(inp); lab.appendChild(caja);
@@ -116,7 +149,7 @@
     fila(dl, 'Tiempo de máquina', formatoHoras(r.horasTotal));
     fila(dl, 'Precio por pieza', pesos(r.precioUnidad));
     if (r.descuento) fila(dl, 'Descuento por cantidad', '−' + pesos(r.ahorro) + ' (' + Math.round(r.descuento * 100) + ' %)');
-    if (r.ajusteMinimo) fila(dl, 'Ajuste a pedido mínimo', pesos(r.ajusteMinimo));
+    if (r.ajusteMinimo) fila(dl, 'Incluye ajuste al pedido mínimo', pesos(r.ajusteMinimo));
     fila(dl, 'Impresión', pesos(r.impresion));
     fila(dl, 'Envío', !selDepto.value ? 'Elige departamento'
       : r.envioPorConfirmar ? 'Por confirmar' : (r.envio ? pesos(r.envio) : 'Sin costo'));
@@ -175,6 +208,24 @@
     visor.cargar(a.vertices, a.min, a.max);
     a.vertices = null; // libera memoria
   }
+  // Muestras de color. El valor que se envía sigue en el campo "color"
+  Array.prototype.forEach.call($('color').options, function (o, i) {
+    var nombre = o.value.split(' (')[0];
+    var l = el('label', { 'class': 'color' + (COLORES[nombre] ? '' : ' color--otro'), title: o.value });
+    var r = el('input', { type: 'radio', name: 'muestra-color', form: 'sin-envio', 'aria-label': o.value });
+    r.checked = i === 0;
+    r.addEventListener('change', function () {
+      $('color').value = o.value;
+      $('color-nombre').textContent = o.value;
+      $('color').dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    var m = el('span');
+    if (COLORES[nombre]) m.style.background = COLORES[nombre];
+    l.appendChild(r); l.appendChild(m);
+    $('colores').appendChild(l);
+  });
+  dibujarRelleno(Number($('relleno').value));
+  $('relleno').addEventListener('input', function () { dibujarRelleno(Number(this.value)); });
   $('color').addEventListener('change', function () { if (visor) visor.color(colorVisor()); });
   form.addEventListener('change', function (e) {
     if (visor && e.target.name === 'calidad') visor.capa(C.calidades[e.target.value].capa);

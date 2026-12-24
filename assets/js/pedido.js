@@ -64,7 +64,8 @@
     $('estado-texto').textContent = info[1];
     var pct = Math.round((actual + 1) / P.ESTADOS.length * 100);
     $('estado-progreso').setAttribute('aria-valuenow', String(pct));
-    $('estado-relleno').style.width = pct + '%';
+    $('estado-progreso').textContent = '';
+    $('estado-progreso').appendChild(window.EPCapas(actual + 1, P.ESTADOS.length));
 
     var linea = $('linea');
     linea.textContent = '';

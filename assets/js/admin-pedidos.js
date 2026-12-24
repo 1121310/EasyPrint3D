@@ -14,7 +14,7 @@
     if (enlace) URL.revokeObjectURL(enlace);
     enlace = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
     $('a-descargar').href = enlace;
-    $('a-resumen').textContent = (mensaje ? mensaje + ' ' : '') + Object.keys(db.pedidos).length + ' pedidos en el archivo.';
+    $('a-resumen').textContent = (mensaje ? mensaje + ' ' : '') + Object.keys(db.pedidos).length + (Object.keys(db.pedidos).length === 1 ? ' pedido' : ' pedidos') + ' en el archivo.';
   }
 
   fetch('../pedidos.json', { cache: 'no-store' })
