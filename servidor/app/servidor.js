@@ -20,6 +20,8 @@ const SESION_INACTIVA = 30 * MIN, SESION_INACTIVA_ADMIN = 15 * MIN, SESION_MAXIM
 const COOKIE = '__Host-ep3d';
 const MAX_CUERPO = 8 * 1024;
 const MAX_PEDIDOS_CLIENTE = 50;
+const MAX_DIRECCIONES = 6;
+const PORTADAS = ['cerros', 'cocora', 'caribe', 'tatacoa', 'sierra', 'ciudad']; // imágenes de assets/portadas
 
 // Contraseñas que aparecen primero en cualquier filtración (en español e inglés)
 const COMUNES = new Set(`123456789012 contraseña123 contrasena123 password1234 qwertyuiop12 colombia2026
@@ -142,15 +144,27 @@ function crearServidor(opciones = {}) {
     for (const [h, s] of Object.entries(D.sesiones)) if (s.usuario === idUsuario && h !== salvo) delete D.sesiones[h];
   }
 
+  // Direcciones: las cuentas viejas tenían una sola; se convierte en la predilecta
+  const direccionesDe = (u) => u.direcciones || (u.direccion ? [{ id: 'primera', nombre: 'Mi dirección', departamento: '', ciudad: u.ciudad || '', direccion: u.direccion, indicaciones: '', favorita: true }] : []);
+  const favoritaDe = (u) => direccionesDe(u).find((d) => d.favorita) || null;
+  function ponerDirecciones(u, lista) {
+    if (lista.length && !lista.some((d) => d.favorita)) lista[0].favorita = true;
+    u.direcciones = lista;
+    delete u.direccion; delete u.ciudad;
+    db.guardar();
+    return { ok: true, usuario: publico(u) };
+  }
+  const portadaDe = (u) => (PORTADAS.includes(u.portada) ? u.portada : PORTADAS[parseInt(C.sha256(u.id).slice(0, 6), 16) % PORTADAS.length]);
+
   const publico = (u) => ({ nombre: u.nombre, correo: u.correo, rol: u.rol, dosPasos: !!(u.totp && u.totp.activo),
-    telefono: u.telefono || '', ciudad: u.ciudad || '', direccion: u.direccion || '', creado: u.creado });
+    telefono: u.telefono || '', direcciones: direccionesDe(u), portada: portadaDe(u), creado: u.creado });
 
   function vistaPedido(p, completo) {
     const v = { codigo: p.codigo, estado: p.estado, historial: p.historial, guia: p.guia || '',
       transportadora: p.transportadora || '', nota: p.nota || '', resumen: p.resumen || '', creado: p.creado };
     if (completo) {
       const u = p.usuario && D.usuarios[p.usuario];
-      v.cliente = u ? { nombre: u.nombre, correo: u.correo } : null;
+      v.cliente = u ? { nombre: u.nombre, correo: u.correo, telefono: u.telefono || '', direccion: favoritaDe(u) } : null;
       v.origen = p.origen;
     }
     return v;
@@ -267,11 +281,42 @@ function crearServidor(opciones = {}) {
     const nombre = nombreValido(cuerpo.nombre);
     if (!nombre) falla(400, 'Escribe tu nombre (solo letras).', { campo: 'nombre' });
     const tel = texto(cuerpo.telefono, 20).replace(/[^\d+ ]/g, '');
-    const ciudad = texto(cuerpo.ciudad, 60), dir = texto(cuerpo.direccion, 120);
-    if (!sinControl(ciudad) || !sinControl(dir)) falla(400, 'Hay caracteres no permitidos.');
-    Object.assign(u, { nombre, telefono: tel, ciudad, direccion: dir });
+    Object.assign(u, { nombre, telefono: tel });
     db.guardar();
     return { ok: true, usuario: publico(u) };
+  });
+
+  ruta('POST', '/api/direcciones/guardar', { sesion: true }, ({ ses, cuerpo }) => {
+    const lista = direccionesDe(ses.u).map((d) => ({ ...d }));
+    const d = { nombre: texto(cuerpo.nombre, 30) || 'Mi dirección', departamento: texto(cuerpo.departamento, 40), ciudad: texto(cuerpo.ciudad, 60),
+      direccion: texto(cuerpo.direccion, 120), indicaciones: texto(cuerpo.indicaciones, 160) };
+    for (const k of Object.keys(d)) if (!sinControl(d[k])) falla(400, 'Hay caracteres no permitidos.', { campo: k });
+    if (!d.departamento) falla(400, 'Elige el departamento.', { campo: 'departamento' });
+    if (d.ciudad.length < 2) falla(400, 'Escribe la ciudad.', { campo: 'ciudad' });
+    if (d.direccion.length < 5) falla(400, 'Escribe la dirección completa.', { campo: 'direccion' });
+    const i = lista.findIndex((x) => x.id === cuerpo.id);
+    if (cuerpo.id && i < 0) falla(404, 'Esa dirección ya no existe.');
+    if (i < 0 && lista.length >= MAX_DIRECCIONES) falla(400, 'Puedes guardar hasta ' + MAX_DIRECCIONES + ' direcciones.');
+    const nueva = { id: i < 0 ? C.ficha(6) : lista[i].id, ...d, favorita: i >= 0 && lista[i].favorita };
+    if (i < 0) lista.push(nueva); else lista[i] = nueva;
+    if (cuerpo.favorita === true) lista.forEach((x) => { x.favorita = x === nueva; });
+    return ponerDirecciones(ses.u, lista);
+  });
+
+  ruta('POST', '/api/direcciones/favorita', { sesion: true }, ({ ses, cuerpo }) => {
+    const lista = direccionesDe(ses.u).map((d) => ({ ...d, favorita: d.id === cuerpo.id }));
+    if (!lista.some((d) => d.favorita)) falla(404, 'Esa dirección ya no existe.');
+    return ponerDirecciones(ses.u, lista);
+  });
+
+  ruta('POST', '/api/direcciones/borrar', { sesion: true }, ({ ses, cuerpo }) =>
+    ponerDirecciones(ses.u, direccionesDe(ses.u).filter((d) => d.id !== cuerpo.id).map((d) => ({ ...d }))));
+
+  ruta('POST', '/api/portada', { sesion: true }, ({ ses, cuerpo }) => {
+    if (!PORTADAS.includes(cuerpo.portada)) falla(400, 'Esa imagen no existe.');
+    ses.u.portada = cuerpo.portada;
+    db.guardar();
+    return { ok: true, usuario: publico(ses.u) };
   });
 
   ruta('POST', '/api/clave', { sesion: true }, async ({ req, ses, cuerpo }) => {

@@ -61,7 +61,7 @@
       $('guia').hidden = true;
       $('estado-nota').textContent = texto(p.nota, 300);
       $('estado-nota').hidden = !p.nota;
-      $('estado-triste').appendChild(window.EPTriste());
+      $('estado-triste').appendChild(window.EPTriste(true));
       $('estado').hidden = false;
       $('estado').scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;

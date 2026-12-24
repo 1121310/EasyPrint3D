@@ -433,11 +433,6 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .estado__pieza .capas { display: none; } .sin-3d .estado__pieza { height: auto; } .sin-3d .estado__pieza .capas { display: flex; }
 
 /* ---------- Pedido cancelado ---------- */
-.triste { width: 100%; max-width: 230px; margin-inline: auto; perspective: 700px; } .triste svg { width: 100%; overflow: visible; } .triste__capa { fill: #DE3B30; } .triste__ojo { fill: var(--negro); transform-box: fill-box; transform-origin: center; } .triste__ceja, .triste__boca { fill: none; stroke: var(--negro); stroke-width: 9; stroke-linecap: round; } .triste__lagrima { fill: #8CC4FF; transform-box: fill-box; transform-origin: 50% 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .triste__capa { animation: capa-roja .35s ease-out both; } @keyframes capa-roja { from { clip-path: inset(0 100% 0 0 round 7px); } to { clip-path: inset(0 0 0 0 round 7px); } }
-  .triste__cara { animation: aparecer .3s 1s both; } @keyframes aparecer { from { opacity: 0; } }
-  .triste svg { animation: negar 5s 1.3s ease-in-out infinite; } @keyframes negar { 0%, 45%, 100% { transform: none; } 8% { transform: rotateY(-32deg) rotateZ(-3deg); } 18% { transform: rotateY(30deg) rotateZ(3deg); } 28% { transform: rotateY(-20deg); } 36% { transform: rotateX(16deg) translateY(6px); } }
-  .triste__ojo { animation: parpadeo 5s 1.3s infinite; } @keyframes parpadeo { 0%, 50%, 54%, 100% { transform: none; } 52% { transform: scaleY(.1); } }
-  .triste__lagrima { animation: lagrima 5s 1.3s ease-in infinite; } @keyframes lagrima { 0%, 48% { transform: scale(0); opacity: 1; } 62% { transform: scale(1); opacity: 1; } 88%, 100% { transform: translateY(75px) scale(1); opacity: 0; } }
-}
+.triste { width: 100%; max-width: 200px; margin-inline: auto; } .triste svg { width: 100%; } .triste__capa { fill: #E5483C; } .triste__gesto { fill: none; stroke: #4A0F0C; stroke-width: 10; stroke-linecap: round; }
+.triste--3d { position: relative; max-width: 360px; height: 300px; } .triste--3d canvas { position: relative; width: 100%; height: 100%; } .triste--3d::before { content: ''; position: absolute; left: 50%; bottom: 14px; width: 170px; height: 26px; translate: -50% 0; background: radial-gradient(closest-side, rgba(70, 15, 10, .28), transparent); }
+.mis-direcciones { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.3rem; } .mis-direcciones button { font: inherit; border: 0; border-radius: 99px; padding: .55rem 1.2rem; background: var(--humo); color: inherit; cursor: pointer; } .mis-direcciones button[aria-pressed="true"] { background: var(--negro); color: var(--blanco); }

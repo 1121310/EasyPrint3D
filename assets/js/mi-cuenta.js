@@ -137,23 +137,93 @@
       .then(function () { ocupado(f, false); });
   });
 
-  // ---------- Datos de envío ----------
+  // ---------- Direcciones ----------
   function llenarPerfil(u) {
     $('perfil-nombre').value = u.nombre || '';
     $('perfil-telefono').value = u.telefono || '';
-    $('perfil-ciudad').value = u.ciudad || '';
-    $('perfil-direccion').value = u.direccion || '';
   }
   $('form-perfil').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = this;
     ocupado(f, true);
-    A.post('perfil', {
-      nombre: $('perfil-nombre').value, telefono: $('perfil-telefono').value,
-      ciudad: $('perfil-ciudad').value, direccion: $('perfil-direccion').value
-    }).then(function (r) { usuario = r.usuario; pintarUsuario(); mensaje('perfil-mensaje', 'Datos guardados.', 'ok'); })
+    A.post('perfil', { nombre: $('perfil-nombre').value, telefono: $('perfil-telefono').value })
+      .then(function (r) { usuario = r.usuario; pintarUsuario(); mensaje('perfil-mensaje', 'Guardado.', 'ok'); })
       .catch(function (err) { if (!fallo(err)) mensaje('perfil-mensaje', err.message); })
       .then(function () { ocupado(f, false); });
+  });
+
+  function cambio(promesa) {
+    return promesa.then(function (r) { usuario = r.usuario; pintarDirecciones(); }).catch(function (err) { if (!fallo(err)) aviso(err.message, 'error'); });
+  }
+  function pintarDirecciones() {
+    var lista = $('lista-direcciones'), todas = (usuario.direcciones || []).slice().sort(function (x, y) { return y.favorita - x.favorita; });
+    lista.textContent = '';
+    $('direcciones-ayuda').textContent = todas.length ? 'La predilecta aparece escrita cuando cotizas.' : 'Guarda la primera y aparecerá escrita cuando cotices.';
+    $('direccion-nueva').hidden = todas.length >= 6;
+    todas.forEach(function (d) {
+      var li = el('li', { 'class': 'direccion', 'data-favorita': String(d.favorita) }), t = el('div');
+      t.appendChild(el('strong', null, d.nombre));
+      if (d.favorita) t.appendChild(el('em', null, 'Predilecta'));
+      t.appendChild(el('p', null, d.direccion));
+      t.appendChild(el('p', null, (d.departamento === 'Bogotá D.C.' ? [d.departamento] : [d.ciudad, d.departamento]).filter(Boolean).join(', ')));
+      if (d.indicaciones) t.appendChild(el('p', { 'class': 'direccion__nota' }, d.indicaciones));
+      li.appendChild(t);
+      var acc = el('div', { 'class': 'direccion__acciones' });
+      var boton = function (texto, fn) { var b = el('button', { type: 'button', 'class': 'enlace-boton' }, texto); b.addEventListener('click', fn); acc.appendChild(b); return b; };
+      if (!d.favorita) boton('Hacer predilecta', function () { cambio(A.post('direcciones/favorita', { id: d.id })); });
+      boton('Editar', function () { editarDireccion(d); });
+      boton('Borrar', function () { // segundo toque para confirmar
+        var b = this;
+        if (b.getAttribute('data-seguro')) { cambio(A.post('direcciones/borrar', { id: d.id })); return; }
+        b.setAttribute('data-seguro', '1'); b.textContent = '¿Borrar? Toca otra vez';
+        setTimeout(function () { b.removeAttribute('data-seguro'); b.textContent = 'Borrar'; }, 4000);
+      });
+      li.appendChild(acc);
+      lista.appendChild(li);
+    });
+  }
+  var editando = null;
+  Object.keys((window.EP_CONFIG || { departamentos: {} }).departamentos).sort(function (x, y) { return x.localeCompare(y, 'es'); }).forEach(function (n) { $('dir-departamento').appendChild(el('option', { value: n }, n)); });
+  function editarDireccion(d) {
+    editando = d ? d.id : null;
+    $('form-direccion').reset();
+    mensaje('direccion-mensaje', '');
+    $('direccion-titulo').textContent = d ? 'Editar dirección' : 'Dirección nueva';
+    if (d) ['nombre', 'departamento', 'ciudad', 'direccion', 'indicaciones'].forEach(function (k) { $('dir-' + k).value = d[k] || ''; });
+    $('dir-favorita').checked = d ? d.favorita : !(usuario.direcciones || []).length;
+    $('dir-favorita').disabled = !!(d && d.favorita);
+    $('ficha-direccion').showModal();
+  }
+  $('direccion-nueva').addEventListener('click', function () { editarDireccion(null); });
+  $('dir-departamento').addEventListener('change', function () { if (this.value === 'Bogotá D.C.' && !$('dir-ciudad').value) $('dir-ciudad').value = 'Bogotá'; });
+  $('form-direccion').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this, datos = { favorita: $('dir-favorita').checked };
+    if (editando) datos.id = editando;
+    ['nombre', 'departamento', 'ciudad', 'direccion', 'indicaciones'].forEach(function (k) { datos[k] = $('dir-' + k).value; $('dir-' + k).removeAttribute('aria-invalid'); });
+    ocupado(f, true);
+    A.post('direcciones/guardar', datos).then(function (r) { usuario = r.usuario; $('ficha-direccion').close(); pintarDirecciones(); })
+      .catch(function (err) {
+        if (fallo(err)) return;
+        mensaje('direccion-mensaje', err.message);
+        var c = err.datos && $('dir-' + err.datos.campo);
+        if (c) { c.setAttribute('aria-invalid', 'true'); c.focus(); }
+      }).then(function () { ocupado(f, false); });
+  });
+
+  // ---------- Imagen de la cuenta ----------
+  function pintarPortada() {
+    $('portada').setAttribute('data-imagen', usuario.portada || 'cerros');
+    Array.prototype.forEach.call(document.querySelectorAll('#galeria-lista button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-imagen') === usuario.portada)); });
+  }
+  $('cambiar-portada').addEventListener('click', function () { $('galeria').showModal(); });
+  Array.prototype.forEach.call(document.querySelectorAll('#galeria-lista button'), function (b) {
+    b.addEventListener('click', function () {
+      A.post('portada', { portada: b.getAttribute('data-imagen') }).then(function (r) { usuario = r.usuario; pintarPortada(); $('galeria').close(); }).catch(function (err) { if (!fallo(err)) aviso(err.message, 'error'); });
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('dialog'), function (d) {
+    d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-cerrar]')) d.close(); });
   });
 
   // ---------- Seguridad ----------
@@ -293,6 +363,8 @@
     usuario = r.usuario;
     pintarUsuario();
     llenarPerfil(usuario);
+    pintarDirecciones();
+    pintarPortada();
     pintarDosPasos();
     try {
       var m = sessionStorage.getItem('ep3d_aviso');

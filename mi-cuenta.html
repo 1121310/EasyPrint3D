@@ -10,18 +10,18 @@
   <meta name="theme-color" content="#F5F5F6">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css?v=2026122404">
-  <link rel="stylesheet" href="assets/css/cuenta.css?v=2026122404">
-  <script src="assets/js/mantenimiento.js?v=2026122404"></script>
-  <script src="assets/js/filamento.js?v=2026122404"></script>
-  <script src="assets/js/seguridad.js?v=2026122404"></script>
-  <script src="assets/js/config.js?v=2026122404" defer></script>
-  <script src="assets/js/main.js?v=2026122404" defer></script>
-  <script src="assets/js/pedido-codigo.js?v=2026122404" defer></script>
-  <script src="assets/js/api.js?v=2026122404" defer></script>
-  <script src="assets/js/qr.js?v=2026122404" defer></script>
-  <script src="assets/js/mi-cuenta.js?v=2026122404" defer></script>
-  <script src="assets/js/visitas.js?v=2026122404" defer></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=2026122405">
+  <link rel="stylesheet" href="assets/css/cuenta.css?v=2026122405">
+  <script src="assets/js/mantenimiento.js?v=2026122405"></script>
+  <script src="assets/js/filamento.js?v=2026122405"></script>
+  <script src="assets/js/seguridad.js?v=2026122405"></script>
+  <script src="assets/js/config.js?v=2026122405" defer></script>
+  <script src="assets/js/main.js?v=2026122405" defer></script>
+  <script src="assets/js/pedido-codigo.js?v=2026122405" defer></script>
+  <script src="assets/js/api.js?v=2026122405" defer></script>
+  <script src="assets/js/qr.js?v=2026122405" defer></script>
+  <script src="assets/js/mi-cuenta.js?v=2026122405" defer></script>
+  <script src="assets/js/visitas.js?v=2026122405" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -41,23 +41,25 @@
   </header>
 
   <main id="contenido" class="tablero" aria-busy="true">
-    <div class="tablero__cabeza">
+    <div class="tablero__cabeza" id="portada">
       <div class="contenedor tablero__cabeza-fila">
         <div>
           <p class="tablero__hola" id="hola">Cargando tu cuenta…</p>
           <p class="tablero__correo" id="correo-usuario"></p>
         </div>
         <div class="tablero__acciones">
-          <a class="boton boton--borde boton--peq" id="ir-panel" href="admin/panel.html" hidden>Panel de administración</a>
-          <button class="boton boton--borde boton--peq" type="button" id="salir">Cerrar sesión</button>
+          <a class="boton boton--peq boton--vidrio" id="ir-panel" href="admin/panel.html" hidden>Panel de administración</a>
+          <button class="boton boton--peq boton--vidrio" type="button" id="cambiar-portada">Cambiar imagen</button>
+          <button class="boton boton--peq boton--vidrio" type="button" id="salir">Cerrar sesión</button>
         </div>
       </div>
-      <nav class="contenedor secciones-cuenta" aria-label="Secciones de tu cuenta">
-        <a href="#pedidos" data-seccion="pedidos" aria-current="true">Pedidos y envíos</a>
-        <a href="#datos" data-seccion="datos">Datos de envío</a>
-        <a href="#seguridad" data-seccion="seguridad">Seguridad</a>
-      </nav>
     </div>
+
+      <nav class="contenedor secciones-cuenta" aria-label="Secciones de tu cuenta">
+      <a href="#pedidos" data-seccion="pedidos" aria-current="true">Pedidos y envíos</a>
+      <a href="#datos" data-seccion="datos">Direcciones</a>
+      <a href="#seguridad" data-seccion="seguridad">Seguridad</a>
+    </nav>
 
     <p class="contenedor aviso-cuenta" id="aviso" role="status" hidden></p>
 
@@ -93,17 +95,18 @@
 
     <!-- Datos -->
     <section class="contenedor seccion-cuenta" id="datos" aria-labelledby="datos-titulo" hidden>
-      <div class="seccion-cuenta__cabeza"><h1 id="datos-titulo">Datos de envío</h1></div>
-      <p class="seccion-cuenta__texto">Los escribimos por ti cada vez que cotices.</p>
+      <div class="seccion-cuenta__cabeza"><h1 id="datos-titulo">Tus direcciones</h1><button class="boton" type="button" id="direccion-nueva">Agregar dirección</button></div>
+      <p class="seccion-cuenta__texto" id="direcciones-ayuda"></p>
+      <ul class="direcciones" id="lista-direcciones"></ul>
+
+      <h2 class="contacto__titulo">Quién recibe</h2>
       <form class="tarjeta-form" id="form-perfil" novalidate>
         <div class="campos">
           <div class="campo"><label for="perfil-nombre">Nombre</label><input type="text" id="perfil-nombre" maxlength="60" autocomplete="name"></div>
-          <div class="campo"><label for="perfil-telefono">Celular <span class="opcional">(opcional)</span></label><input type="tel" id="perfil-telefono" maxlength="20" autocomplete="tel-national" inputmode="tel"></div>
-          <div class="campo"><label for="perfil-ciudad">Ciudad <span class="opcional">(opcional)</span></label><input type="text" id="perfil-ciudad" maxlength="60" autocomplete="address-level2"></div>
-          <div class="campo"><label for="perfil-direccion">Dirección <span class="opcional">(opcional)</span></label><input type="text" id="perfil-direccion" maxlength="120" autocomplete="street-address"></div>
+          <div class="campo"><label for="perfil-telefono">Celular</label><input type="tel" id="perfil-telefono" maxlength="20" autocomplete="tel-national" inputmode="tel" placeholder="300 123 4567"></div>
         </div>
         <p class="mensaje" id="perfil-mensaje" role="status"></p>
-        <button class="boton" type="submit">Guardar datos</button>
+        <button class="boton" type="submit">Guardar</button>
       </form>
     </section>
 
@@ -111,6 +114,15 @@
     <section class="contenedor seccion-cuenta" id="seguridad" aria-labelledby="seguridad-titulo" hidden>
       <div class="seccion-cuenta__cabeza"><h1 id="seguridad-titulo">Seguridad</h1></div>
       <p class="seccion-cuenta__texto" id="seguro">Tus datos están seguros.</p>
+
+      <article class="tarjeta-form" aria-labelledby="sesiones-titulo">
+        <div class="seccion-cuenta__cabeza">
+          <h2 id="sesiones-titulo">Dónde está abierta tu cuenta</h2>
+          <button class="boton boton--borde boton--peq" type="button" id="cerrar-otras">Cerrar las demás</button>
+        </div>
+        <p class="seccion-cuenta__texto">Si no reconoces un dispositivo, ciérralo y cambia tu contraseña.</p>
+        <ul class="sesiones" id="lista-sesiones"></ul>
+      </article>
 
       <div class="rejilla-seguridad">
         <article class="tarjeta-form" aria-labelledby="dos-pasos-titulo">
@@ -166,14 +178,6 @@
         </article>
       </div>
 
-      <article class="tarjeta-form" aria-labelledby="sesiones-titulo">
-        <div class="seccion-cuenta__cabeza">
-          <h2 id="sesiones-titulo">Dónde tienes tu cuenta abierta</h2>
-          <button class="boton boton--borde boton--peq" type="button" id="cerrar-otras">Cerrar las demás</button>
-        </div>
-        <ul class="sesiones" id="lista-sesiones"></ul>
-      </article>
-
       <details class="zona-peligro">
         <summary>Borrar mi cuenta</summary>
         <p>Se borran tu nombre, correo, datos de envío y sesiones. Tus pedidos se conservan sin datos personales para la contabilidad. No se puede deshacer.</p>
@@ -185,5 +189,31 @@
       </details>
     </section>
   </main>
+
+  <dialog class="ficha" id="ficha-direccion" aria-labelledby="direccion-titulo">
+    <form id="form-direccion" novalidate>
+      <div class="ficha__cabeza"><h2 id="direccion-titulo">Dirección nueva</h2><button class="ficha__cerrar" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+      <div class="campo"><label for="dir-nombre">¿Cómo la llamas?</label><input type="text" id="dir-nombre" maxlength="30" placeholder="Casa, oficina, donde mi mamá" autocomplete="off"></div>
+      <div class="campo"><label for="dir-departamento">Departamento</label><select id="dir-departamento" autocomplete="address-level1"><option value="">Elige uno</option></select></div>
+      <div class="campo"><label for="dir-ciudad">Ciudad o municipio</label><input type="text" id="dir-ciudad" maxlength="60" autocomplete="address-level2"></div>
+      <div class="campo"><label for="dir-direccion">Dirección</label><input type="text" id="dir-direccion" maxlength="120" autocomplete="street-address" placeholder="Calle 10 # 5-20, apto 301"></div>
+      <div class="campo"><label for="dir-indicaciones">Indicaciones <span class="opcional">(opcional)</span></label><input type="text" id="dir-indicaciones" maxlength="160" placeholder="Dejar en portería" autocomplete="off"></div>
+      <label class="casilla"><input type="checkbox" id="dir-favorita"> Es mi dirección predilecta</label>
+      <p class="mensaje" id="direccion-mensaje" role="alert"></p>
+      <button class="boton boton--ancho" type="submit">Guardar dirección</button>
+    </form>
+  </dialog>
+
+  <dialog class="galeria" id="galeria" aria-labelledby="galeria-titulo">
+    <div class="ficha__cabeza"><h2 id="galeria-titulo">Elige tu imagen</h2><button class="ficha__cerrar" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+    <div class="galeria__lista" id="galeria-lista">
+      <button type="button" data-imagen="cerros"><img src="assets/portadas/cerros-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Cerros de Bogotá</span></button>
+      <button type="button" data-imagen="cocora"><img src="assets/portadas/cocora-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Valle de Cocora</span></button>
+      <button type="button" data-imagen="caribe"><img src="assets/portadas/caribe-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Atardecer en el Caribe</span></button>
+      <button type="button" data-imagen="tatacoa"><img src="assets/portadas/tatacoa-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Noche en la Tatacoa</span></button>
+      <button type="button" data-imagen="sierra"><img src="assets/portadas/sierra-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Sierra Nevada</span></button>
+      <button type="button" data-imagen="ciudad"><img src="assets/portadas/ciudad-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Ciudad de noche</span></button>
+    </div>
+  </dialog>
 </body>
 </html>

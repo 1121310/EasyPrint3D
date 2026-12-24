@@ -396,9 +396,25 @@
       if (!r.sesion) return;
       conSesion = true;
       var u = r.usuario;
-      [['nombre', u.nombre], ['email', u.correo], ['telefono', u.telefono], ['ciudad', u.ciudad], ['direccion', u.direccion]].forEach(function (d) {
+      [['nombre', u.nombre], ['email', u.correo], ['telefono', u.telefono]].forEach(function (d) {
         if (!$(d[0]).value && d[1]) $(d[0]).value = d[1];
       });
+      var dirs = (u.direcciones || []).slice().sort(function (x, y) { return y.favorita - x.favorita; });
+      var usar = function (d) {
+        $('departamento').value = d.departamento;
+        if (!$('departamento').value) $('departamento').value = '';
+        $('ciudad').value = d.ciudad;
+        $('direccion').value = d.direccion + (d.indicaciones && (d.direccion + d.indicaciones).length < 116 ? ', ' + d.indicaciones : '');
+        $('departamento').dispatchEvent(new Event('change', { bubbles: true }));
+        Array.prototype.forEach.call($('mis-direcciones').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-id') === d.id)); });
+      };
+      dirs.forEach(function (d) {
+        var b = el('button', { type: 'button', 'data-id': d.id, 'aria-pressed': 'false' }, d.nombre);
+        b.addEventListener('click', function () { usar(d); });
+        $('mis-direcciones').appendChild(b);
+      });
+      $('mis-direcciones').hidden = dirs.length < 2;
+      if (dirs.length && !$('direccion').value) usar(dirs[0]);
       $('aviso-cuenta').hidden = false;
     }).catch(function () { /* sin cuentas en esta dirección */ });
   }

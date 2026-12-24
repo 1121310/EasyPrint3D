@@ -197,10 +197,18 @@
       $('pedido-resumen').value = p.resumen || '';
       $('pedido-nota').value = p.nota || '';
     }
+    var c = p && p.cliente, d = c && c.direccion;
+    $('despacho').hidden = !d;
+    $('despacho-copiar').textContent = 'Copiar';
+    if (d) $('despacho-texto').textContent = [c.nombre, c.telefono, d.direccion, d.indicaciones, (d.departamento === 'Bogotá D.C.' ? [d.departamento] : [d.ciudad, d.departamento]).filter(Boolean).join(', ')].filter(Boolean).join('\n');
     ficha.showModal();
     $(estado === 'enviado' ? 'pedido-transportadora' : p ? 'pedido-estado' : 'pedido-codigo').focus();
   }
   $('pedido-nuevo').addEventListener('click', function () { editar(null); });
+  $('despacho-copiar').addEventListener('click', function () {
+    var b = this;
+    if (navigator.clipboard) navigator.clipboard.writeText($('despacho-texto').textContent).then(function () { b.textContent = 'Copiado'; });
+  });
   $('ficha-cerrar').addEventListener('click', function () { ficha.close(); });
   ficha.addEventListener('click', function (e) { if (e.target === ficha) ficha.close(); });
   $('form-pedido').addEventListener('submit', function (e) {
