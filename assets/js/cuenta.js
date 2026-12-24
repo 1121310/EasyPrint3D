@@ -10,7 +10,7 @@
   var pasoPendiente = '';
 
   function ir(usuario) {
-    var destino = usuario && usuario.rol === 'admin' && volver === 'mi-cuenta.html' ? 'admin/panel.html' : volver;
+    var destino = usuario && (usuario.rol === 'admin' || usuario.rol === 'equipo') && volver === 'mi-cuenta.html' ? 'admin/panel.html' : volver;
     location.replace(destino);
   }
 

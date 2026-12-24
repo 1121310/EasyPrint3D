@@ -7,6 +7,7 @@ const path = require('node:path');
 const { diaDe } = require('./estadisticas');
 
 const WEB = process.env.EP3D_WEB || '/var/www/easyprint3d';
+const UNIDADES = process.env.EP3D_UNIDADES || '/mnt/easyprint';
 const leer = (f) => { try { return fs.readFileSync(f, 'utf8').replace(/\0/g, '').trim(); } catch { return null; } };
 const cuando = (f) => { try { return fs.lstatSync(f).mtimeMs; } catch { return null; } };
 
@@ -18,7 +19,20 @@ function pesoDe(dir) {
 function reciente(dir, filtro) {
   try { return fs.readdirSync(dir).filter((n) => filtro.test(n)).reduce((m, n) => Math.max(m, cuando(path.join(dir, n)) || 0), 0) || null; } catch { return null; }
 }
-function disco() { const s = fs.statfsSync('/'); return { total: s.blocks * s.bsize, libre: s.bavail * s.bsize, usado: (s.blocks - s.bfree) * s.bsize }; }
+// Unidades USB (servidor/disco.sh). Si el disco se desconecta queda su carpeta vacía en la microSD: se nota porque comparte disco
+function unidades(base = UNIDADES) {
+  let ns; try { ns = fs.readdirSync(base).filter((n) => /^[a-z][a-z0-9-]{1,10}$/.test(n)).sort(); } catch { return []; }
+  return ns.map((nombre) => {
+    const u = path.join(base, nombre);
+    try {
+      if (fs.statSync(u).dev === fs.statSync(base).dev) return { nombre, conectada: false };
+      let e = {}; try { e = JSON.parse(leer(path.join(u, 'estado.json')) || '{}') || {}; } catch { /* aún sin copias */ }
+      const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
+      return { nombre, conectada: true, disco: disco(u), copia: Date.parse(e.ultima) || null, copias: n(e.copias), archivos: n(e.archivos) };
+    } catch { return { nombre, conectada: false }; }
+  });
+}
+function disco(ruta = '/') { const s = fs.statfsSync(ruta); return { total: s.blocks * s.bsize, libre: s.bavail * s.bsize, usado: (s.blocks - s.bfree) * s.bsize }; }
 
 // Con los tamaños de cada día calcula cuánto crece (recta que mejor se ajusta) y para cuándo alcanza
 function estimar(dias, libre) {
@@ -65,8 +79,9 @@ class Sistema {
       sistema: ((leer('/etc/os-release') || '').match(/PRETTY_NAME="([^"]+)"/) || [])[1] || null,
       pagina: { version, fecha: cuando(path.join(WEB, 'actual')) },
       antivirus: reciente('/var/lib/clamav', /\.c[lv]d$/),
-      copia: reciente(path.join(this.dir, 'copias'), /\.ep3d$/)
+      copia: reciente(path.join(this.dir, 'copias'), /\.ep3d$/),
+      unidades: unidades()
     };
   }
 }
-module.exports = { Sistema, estimar };
+module.exports = { Sistema, estimar, unidades };

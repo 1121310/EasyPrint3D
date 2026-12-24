@@ -83,6 +83,15 @@ article.tarjeta-form { padding-top: 3rem; min-width: 0; } .tarjeta-form h2 + for
 .qr__celular { margin-top: 1rem; } @media (hover: hover) and (pointer: fine) { .qr__celular { display: none; } } @media (max-width: 520px) { .qr { grid-template-columns: 1fr; } }
 .qr__manual { margin: 1.2rem 0 1.6rem; } .qr__manual summary { cursor: pointer; font-weight: 700; } .qr__manual p { margin-top: .7rem; }
 
+.alerta-intentos { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; background: var(--fil); border-radius: 22px; padding: 1.4rem 1.7rem; } main > .alerta-intentos { margin: 1.8rem auto 0; width: min(var(--ancho), calc(100% - 2 * var(--margen))); } .alerta-intentos p { max-width: 60ch; } .alerta-intentos strong { display: block; font-size: 1.25rem; } .alerta-intentos div { display: flex; flex-wrap: wrap; gap: .6rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .pedido, .direccion, .sesion { animation: subir .6s cubic-bezier(.2, .85, .2, 1) both; } :is(.pedido, .direccion, .sesion):nth-child(2) { animation-delay: .09s; } :is(.pedido, .direccion, .sesion):nth-child(3) { animation-delay: .18s; } :is(.pedido, .direccion, .sesion):nth-child(n+4) { animation-delay: .27s; }
+  .direccion { transition: translate .35s cubic-bezier(.2, 1.3, .4, 1); } .direccion:hover { translate: 0 -5px; } .tablero__hola, .tablero__correo { animation: subir .8s cubic-bezier(.2, .85, .2, 1) both; } .alerta-intentos { animation: subir .5s both; }
+  .tablero__cabeza { background-size: 112%; animation: acercar 26s ease-in-out infinite alternate; } @keyframes acercar { from { background-position: 30% 40%; } to { background-position: 70% 65%; } }
+  .vista:not([hidden]) form > * { animation: subir .5s cubic-bezier(.2, .85, .2, 1) both; } .vista form > :nth-child(2) { animation-delay: .06s; } .vista form > :nth-child(3) { animation-delay: .12s; } .vista form > :nth-child(n+4) { animation-delay: .18s; }
+}
+@media (max-width: 860px) { .tablero__cabeza { background-size: cover !important; } }
+
 /* ---------- Panel ----------
    Hecho para leer rápido: todo en Atkinson Hyperlegible (letras que no se confunden: 0 y O, 1, l e I),
    tres tamaños claros y contraste alto. El amarillo solo marca avance y dónde estás. */
@@ -104,7 +113,7 @@ article.tarjeta-form { padding-top: 3rem; min-width: 0; } .tarjeta-form h2 + for
 .vistas { display: flex; gap: .3rem; background: var(--humo); border-radius: 16px; padding: 5px; } .vistas button { font: inherit; border: 0; background: none; color: var(--gris); border-radius: 12px; padding: .5rem 1rem; cursor: pointer; white-space: nowrap; } .vistas button:hover { color: var(--negro); } .vistas button[aria-pressed="true"] { background: var(--blanco); color: var(--negro); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); } .vistas span { margin-left: .5rem; font-variant-numeric: tabular-nums; }
 .grupo { margin-top: 3rem; } .grupo h2 span { margin-left: .6rem; color: var(--gris); font-weight: 400; } .grupo h2::first-letter { text-transform: uppercase; } .grupo__ayuda { color: var(--gris); margin-top: .25rem; } .grupo ul { list-style: none; margin: 1rem 0 0; padding: 0; }
 .fila { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto 12.5rem; gap: .6rem 1.8rem; align-items: center; padding: 1.3rem 0; border-top: 1px solid var(--linea); } .fila:last-child { border-bottom: 1px solid var(--linea); }
-.fila .capas { max-width: 58px; gap: 2px; } .fila .capas span { height: 6px; animation: none; opacity: 1; box-shadow: none; background: #DDE0E1; } .fila .capas span[data-hecha] { background: var(--fil); }
+.fila .capas { max-width: 58px; gap: 2px; } .fila .capas span { height: 6px; animation: none; opacity: 1; box-shadow: none; background: var(--linea); } .fila .capas span[data-hecha] { background: var(--fil); }
 .fila__abrir { font: inherit; text-align: left; background: none; border: 0; padding: .2rem 0; color: inherit; cursor: pointer; display: grid; gap: .1rem; } .fila__abrir strong { font-size: 1.35rem; line-height: 1.25; } .fila__abrir:hover strong { text-decoration: underline; text-decoration-color: var(--fil); text-decoration-thickness: .15em; text-underline-offset: .18em; }
 .fila__codigo { color: var(--gris); letter-spacing: .02em; font-variant-numeric: tabular-nums; } .fila__tiempo { color: var(--gris); text-align: right; } .fila__tiempo[data-tarde="true"] { color: var(--error); font-weight: 700; }
 .fila__siguiente { width: 100%; font-size: 1.05rem; padding: .8rem 1rem; }

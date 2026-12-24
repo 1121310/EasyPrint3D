@@ -1,9 +1,15 @@
 /* EasyPrint3D — asistente: el escenario negro, la sección de la portada y el botón flotante */
-.asis-boton { position: fixed; z-index: 45; right: max(1.2rem, env(safe-area-inset-right)); bottom: max(1.2rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .75rem; font: inherit; font-weight: 700; color: var(--blanco); background: #000; border: 0; border-radius: 99px; padding: .7rem 1.4rem .7rem 1.05rem; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
-.asis-boton:focus-visible { outline-color: var(--negro); }
-.asis-boton--oculto { opacity: 0; visibility: hidden; transform: translateY(20px); }
+.asis-boton { position: fixed; z-index: 45; right: max(1.2rem, env(safe-area-inset-right)); bottom: max(1.2rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .75rem; font: inherit; font-weight: 700; color: var(--blanco); background: #000; border: 0; outline: 1.5px solid rgba(255, 255, 255, .55); outline-offset: -1.5px; border-radius: 99px; padding: .7rem 1.4rem .7rem 1.05rem; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.asis-boton:focus-visible { outline: 3px solid var(--fil); outline-offset: 3px; }
+.asis-boton--oculto, .asis-boton--bajo:not(:focus-visible) { opacity: 0; visibility: hidden; transform: translateY(20px); }
 .asis-mini { display: grid; justify-items: center; gap: 2px; width: 28px; }
 .asis-mini i { height: 2.6px; border-radius: 2px; background: #FFC21A; width: 12px; } .asis-mini i:nth-child(2) { width: 11px; } .asis-mini i:nth-child(3) { width: 16px; } .asis-mini i:nth-child(4) { width: 23px; } .asis-mini i:nth-child(5) { width: 27px; } .asis-mini i:nth-child(6) { width: 27px; } .asis-mini i:nth-child(7) { width: 23px; } .asis-mini i:nth-child(8) { width: 17px; }
+
+/* En el computador es un círculo pequeño; el nombre aparece al acercar el mouse */
+@media (min-width: 861px) {
+  .asis-boton { gap: 0; padding: 0; height: 52px; min-width: 52px; justify-content: center; right: 1.6rem; bottom: 1.6rem; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); } .asis-boton .asis-mini { scale: .8; margin: 0 12px; }
+  .asis-boton > span:last-child { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; } .asis-boton:is(:hover, :focus-visible) > span:last-child { max-width: 8em; opacity: 1; padding-right: 1.2rem; }
+}
 
 /* Sección de la portada */
 .pregunta { position: relative; background: #000; color: #fff; overflow: hidden; }
@@ -63,7 +69,7 @@
 .asis-sin-3d .asis__escena, .asis-sin-3d .pregunta__escena { display: none; } .asis-sin-3d .asis[open] { grid-template: "cab" auto "charla" minmax(0, 1fr) "pie" auto / minmax(0, 1fr); } .asis-sin-3d .asis :is(.asis__charla, .asis__pie) { padding-inline: max(1.15rem, calc(50vw - 380px)); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .asis-boton { transition: opacity .3s, transform .3s, visibility .3s; }
+  .asis-boton { transition: opacity .3s, transform .3s, visibility .3s; } .asis-boton > span:last-child { transition: max-width .35s cubic-bezier(.2, .8, .2, 1), padding .35s, opacity .2s; }
   .asis-mini i { animation: capa 5s infinite; transform-origin: center; } .asis-mini i:nth-child(8) { animation-delay: 0s; } .asis-mini i:nth-child(7) { animation-delay: .12s; } .asis-mini i:nth-child(6) { animation-delay: .24s; } .asis-mini i:nth-child(5) { animation-delay: .36s; } .asis-mini i:nth-child(4) { animation-delay: .48s; } .asis-mini i:nth-child(3) { animation-delay: .6s; } .asis-mini i:nth-child(2) { animation-delay: .72s; } .asis-mini i:nth-child(1) { animation-delay: .84s; }
   @keyframes capa { 0%, 3% { transform: scaleX(0); } 9%, 100% { transform: scaleX(1); } }
   .asis--entra { animation: abrir .75s cubic-bezier(.7, 0, .15, 1); } .asis--sale { animation: abrir .42s cubic-bezier(.7, 0, .3, 1) reverse forwards; }

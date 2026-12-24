@@ -212,6 +212,14 @@
   boton.appendChild(florerito()); boton.appendChild(el('span', null, 'Pregúntame'));
   boton.addEventListener('click', function () { abrir(boton); });
   document.body.appendChild(boton);
+  // Se quita de en medio al bajar y vuelve al subir o al llegar al final
+  var ultimoY = scrollY;
+  window.addEventListener('scroll', function () {
+    var d = scrollY - ultimoY, fin = innerHeight + scrollY > document.documentElement.scrollHeight - 80;
+    if (Math.abs(d) < 8 && !fin) return;
+    ultimoY = scrollY;
+    boton.classList.toggle('asis-boton--bajo', d > 0 && scrollY > 200 && !fin);
+  }, { passive: true });
 
   // ---------- Sección de la portada ----------
   if (seccion) {

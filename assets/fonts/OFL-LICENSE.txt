@@ -187,3 +187,10 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+IBM Plex Mono (panel)
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+VT323 (títulos del panel)
+Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)
+Ambas bajo la misma SIL Open Font License, Version 1.1.

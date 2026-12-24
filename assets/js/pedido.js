@@ -130,6 +130,7 @@
     $('codigo').value = codigo;
     $('buscar').disabled = true;
     enVivo(codigo).then(function (vivo) {
+      if (vivo && vivo.quitado) { error('No encontramos ese código. Si crees que es un error, escríbenos.'); return; }
       if (vivo) { mostrar(codigo, vivo); return; }
       return enArchivo(codigo);
     }).catch(function () {
@@ -142,7 +143,10 @@
     if (!window.EP3DApi || /\.github\.io$/i.test(location.hostname)) return Promise.resolve(null);
     return window.EP3DApi.post('pedido', { codigo: codigo }).then(function (r) {
       return r.pedido;
-    }, function () { return null; });
+    }, function (e) {
+      if (e.datos && e.datos.sinArchivo) return { quitado: true };
+      return null;
+    });
   }
   function enArchivo(codigo) {
     return Promise.all([cargar(), P.huella(codigo)]).then(function (r) {
