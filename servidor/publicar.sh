@@ -12,7 +12,7 @@
 #   publicar.sh --revertir  vuelve a la versión publicada anterior
 #   publicar.sh --estado    muestra qué versión está publicada
 #
-# Corre como el usuario sin privilegios "easyprint" (nunca como root).
+# Corre como el usuario sin privilegios "ep3d" (nunca como root).
 
 set -Eeuo pipefail
 umask 022
@@ -32,7 +32,7 @@ RELEASES="$WEB/versiones"
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$REGISTRO" >&2; }
 fallar() { log "ERROR: $*"; exit 1; }
 
-[[ $EUID -ne 0 ]] || fallar "no ejecutes este script como root; usa: sudo -u easyprint $0"
+[[ $EUID -ne 0 ]] || fallar "no ejecutes este script como root; usa: sudo -u ep3d $0"
 mkdir -p "$BASE" "$RELEASES" "$(dirname "$REGISTRO")"
 
 # Un solo proceso a la vez

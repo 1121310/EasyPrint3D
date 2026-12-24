@@ -3,8 +3,8 @@ Description=EasyPrint 3D: revisa archivos de clientes con el filtro antimalware
 
 [Service]
 Type=oneshot
-User=easyprint
-Group=easyprint-adjuntos
+User=ep3d
+Group=ep3d-adjuntos
 ExecStart=/opt/easyprint3d/revisar-adjuntos.sh
 Nice=10
 # ClamAV carga ~1,2 GB de firmas: se le pone techo para que la página siga respondiendo
