@@ -10,7 +10,7 @@ const C = require('./cripto');
 
 const PARTE = 4 * 1024 * 1024, EXTRA = 33;           // EXTRA: marca, iv y sello que agrega el cifrado
 const MAX = 500 * 1024 * 1024;
-const RESERVA = 3e9;                                 // siempre se dejan libres 3 GB para la página y los pedidos
+const RESERVA = Number(process.env.EP3D_RESERVA ?? 3e9);                                 // siempre se dejan libres 3 GB para la página y los pedidos
 const PROGRAMAS = /\.(exe|bat|cmd|com|scr|pif|msi|msix|lnk|js|jse|vbs|vbe|wsf|hta|ps1|jar|reg|dll|cpl|apk|sh|app|dmg|iso|html?|svg|xhtml)$/i;
 
 class Archivos {

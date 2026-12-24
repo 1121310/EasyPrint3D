@@ -1,5 +1,6 @@
 // Equipo con permisos y mensajes internos
 'use strict';
+process.env.EP3D_RESERVA = '0'; // en la Raspberry la carpeta temporal es pequeña
 process.env.EP3D_SCRYPT_N = String(2 ** 12);
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const C = require('../servidor/app/cripto');

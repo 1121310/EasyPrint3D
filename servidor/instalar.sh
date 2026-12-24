@@ -87,7 +87,14 @@ if (( SOLO_APP )); then
   paso "Cuentas de clientes"
   instalar_app
   instalar_nginx
-  sudo -u ep3d /opt/easyprint3d/publicar.sh || aviso "La página se publicará sola en unos minutos."
+  install -o root -g root -m 0755 "$AQUI/publicar.sh" /opt/easyprint3d/
+  paso "Página (revisa y publica la última versión; puede tardar unos minutos)"
+  systemctl stop easyprint3d-publicar.timer 2>/dev/null || true
+  for _ in $(seq 1 60); do systemctl is-active --quiet easyprint3d-publicar.service || break; sleep 5; done
+  sudo -u ep3d /opt/easyprint3d/publicar.sh --forzar || aviso "La página NO se actualizó. Motivo: sudo grep -E '^not ok|error:' /var/lib/easyprint3d/ultima-prueba.log"
+  systemctl start easyprint3d-publicar.timer 2>/dev/null || true
+  sudo -u ep3d /opt/easyprint3d/publicar.sh --estado | head -1
+  echo "Versión en GitHub: $(git -C "$AQUI/.." -c safe.directory='*' rev-parse --short=12 HEAD)"
   paso "Listo"
   echo "Si aún no tienes tu cuenta de administrador: sudo bash $AQUI/admin.sh crear-admin"
   exit 0
