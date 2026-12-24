@@ -1,0 +1,24 @@
+[Unit]
+Description=EasyPrint 3D: copia cifrada en las unidades USB
+
+[Service]
+Type=oneshot
+ExecStartPre=+/opt/easyprint3d/disco.sh montar
+ExecStart=/usr/bin/node /opt/easyprint3d/app/respaldo.js copiar
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=400M
+UMask=0077
+# Lee los datos y solo escribe en las unidades; sin internet
+PrivateNetwork=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/mnt/easyprint
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER

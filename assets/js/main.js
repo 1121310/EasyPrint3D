@@ -188,6 +188,32 @@
     document.querySelectorAll('.materiales, .escalones, .mapa-caja').forEach(function (n) { n.classList.add('espera'); oe.observe(n); });
   }
 
+  // ---------- Más movimiento (solo en las páginas de clientes, y nunca si la persona pidió menos) ----------
+  if ('IntersectionObserver' in window && !document.querySelector('.pagina-panel') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Los títulos se imprimen de abajo hacia arriba y las piezas de cada lista van llegando una tras otra
+    var ot = new IntersectionObserver(function (e) { e.forEach(function (v) { if (v.isIntersecting) { v.target.classList.add('visto'); ot.unobserve(v.target); } }); }, { threshold: 0.2, rootMargin: '0px 0px -6% 0px' });
+    document.querySelectorAll('.seccion h2:not(.solo-lectores), .cabeza h1, .tarifas h3, .express h2, .pregunta h2').forEach(function (n) { n.classList.add('se-imprime'); ot.observe(n); });
+    document.querySelectorAll('.entrada, .regla, .zona, .preguntas details, .frase, .maquina video, .rastreo__ayuda > *, .volumen .boton').forEach(function (n) {
+      var i = Array.prototype.indexOf.call(n.parentNode.children, n);
+      n.classList.add('brota'); n.style.setProperty('--i', Math.min(i, 6)); ot.observe(n);
+    });
+    document.querySelectorAll('.regla path:not(.r-lleno)').forEach(function (p) { p.setAttribute('pathLength', '1'); });
+
+    // Un cordón de filamento bajo la barra muestra cuánto llevas de la página
+    var barra = document.querySelector('.barra');
+    if (barra) {
+      var cordon = el('div', { 'class': 'avance', 'aria-hidden': 'true' }), pend = false;
+      cordon.appendChild(el('span')); barra.appendChild(cordon);
+      var medir = function () { pend = false; var t = document.documentElement.scrollHeight - innerHeight; cordon.style.setProperty('--p', t > 200 ? Math.min(1, scrollY / t).toFixed(4) : 0); };
+      window.addEventListener('scroll', function () { if (!pend) { pend = true; requestAnimationFrame(medir); } }, { passive: true });
+      window.addEventListener('resize', medir); medir();
+    }
+    // Cuando cambia un precio, da un saltico
+    document.querySelectorAll('.resumen__total output, .barra-total output').forEach(function (o) {
+      new MutationObserver(function () { o.classList.remove('cambio'); void o.offsetWidth; o.classList.add('cambio'); }).observe(o, { childList: true, characterData: true, subtree: true });
+    });
+  }
+
   // El hilo del proceso se dibuja al llegar a él
   var hilo = document.getElementById('hilo');
   if (hilo && 'IntersectionObserver' in window) {

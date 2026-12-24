@@ -10,6 +10,7 @@ const C = require('./cripto');
 const { Almacen } = require('./almacen');
 const { Estadisticas, diaDe } = require('./estadisticas');
 const { Sistema } = require('./sistema');
+const { Mensajes } = require('./mensajes');
 const fs = require('node:fs');
 // En la Pi el archivo se copia junto al servidor; en el repositorio está en assets/js
 const Codigo = require(fs.existsSync(path.join(__dirname, 'pedido-codigo.js')) ? './pedido-codigo.js' : '../../assets/js/pedido-codigo.js');
@@ -21,6 +22,12 @@ const COOKIE = '__Host-ep3d';
 const MAX_CUERPO = 8 * 1024;
 const MAX_PEDIDOS_CLIENTE = 50;
 const MAX_DIRECCIONES = 6;
+// Lo que el dueño puede permitirle a cada trabajador. Lo que no está aquí (equipo, permisos, límites) es solo del dueño.
+const PERMISOS = ['pedidos', 'eliminar', 'clientes', 'claves', 'visitas', 'actividad', 'servidor'];
+const MAX_EQUIPO = 20;
+// Lo que el administrador puede cambiar desde el panel: [valor inicial, mínimo, máximo].
+// Los topes evitan que un descuido deje la puerta abierta (o cerrada para todos).
+const AJUSTES = { intentos: [6, 3, 15], minutos: [15, 5, 120], avisarDesde: [3, 2, 15] };
 
 // Contraseñas que aparecen primero en cualquier filtración (en español e inglés)
 const COMUNES = new Set(`123456789012 contraseña123 contrasena123 password1234 qwertyuiop12 colombia2026
@@ -40,6 +47,7 @@ class Limites {
     c.n++;
     return c.n <= max;
   }
+  usados(clave) { const c = this.cubos.get(clave); return c && c.fin > Date.now() ? c.n : 0; }
   reiniciar(clave) { this.cubos.delete(clave); }
   limpiar() { const a = Date.now(); for (const [k, c] of this.cubos) if (c.fin <= a) this.cubos.delete(k); }
 }
@@ -86,9 +94,33 @@ function crearServidor(opciones = {}) {
   const pimienta = db.claves.pimienta;
   const stats = new Estadisticas(db.dir, db.claves.datos);
   setInterval(() => { try { stats.guardar(); } catch (e) { console.error(e); } }, MIN).unref();
+  const mensajes = new Mensajes(db.dir, db.claves.datos);
+  const esPersonal = (u) => !!u && (u.rol === 'admin' || u.rol === 'equipo');
+  const puede = (u, permiso) => u.rol === 'admin' || (u.rol === 'equipo' && (u.permisos || []).includes(permiso));
   const sistema = new Sistema(db.dir);
   setInterval(() => sistema.medir(), 60 * MIN).unref();
   const lim = new Limites();
+  const ajuste = (k) => { const [ini, min, max] = AJUSTES[k], v = D.ajustes[k]; return Number.isInteger(v) && v >= min && v <= max ? v : ini; };
+  const ajustes = () => Object.fromEntries(Object.keys(AJUSTES).map((k) => [k, ajuste(k)]));
+
+  // Varias contraseñas erradas seguidas: el dueño de la cuenta lo ve al entrar y queda un correo en la fila.
+  // Los correos salen cuando se conecte el envío; mientras tanto esperan aquí, cifrados.
+  function fallo(u, req) {
+    u.fallos = (u.fallos || 0) + 1;
+    const n = ajuste('avisarDesde');
+    if (u.fallos >= n) {
+      const l = lugarDe(req), fecha = new Date().toISOString();
+      u.alerta = { n: u.fallos, fecha, pais: l.pais, ciudad: l.ciudad };
+      const reciente = D.avisos.find((a) => a.tipo === 'intentos' && a.usuario === u.id && Date.now() - Date.parse(a.fecha) < 24 * 60 * MIN);
+      if (reciente) reciente.fallos = u.fallos; // un solo correo al día por cuenta, para no llenarle el buzón
+      else {
+        D.avisos.push({ id: C.ficha(6), tipo: 'intentos', usuario: u.id, fecha, fallos: u.fallos, lugar: l, enviado: false });
+        D.avisos = D.avisos.slice(-200);
+        db.auditar({ evento: 'aviso_intentos', usuario: u.id, ip: ipCorta(req.ip) });
+      }
+    }
+    db.guardar();
+  }
   const pasos2fa = new Map(); // fichas temporales entre la contraseña y el código de 2 pasos
 
   setInterval(() => {
@@ -102,7 +134,7 @@ function crearServidor(opciones = {}) {
 
   function sesionVencida(s, ahora = Date.now()) {
     const u = D.usuarios[s.usuario];
-    const inactiva = u && u.rol === 'admin' ? SESION_INACTIVA_ADMIN : SESION_INACTIVA;
+    const inactiva = esPersonal(u) ? SESION_INACTIVA_ADMIN : SESION_INACTIVA;
     return !u || u.bloqueado || ahora - s.vista > inactiva || ahora - s.creada > SESION_MAXIMA;
   }
 
@@ -155,7 +187,7 @@ function crearServidor(opciones = {}) {
   }
 
   const publico = (u) => ({ nombre: u.nombre, correo: u.correo, rol: u.rol, dosPasos: !!(u.totp && u.totp.activo),
-    telefono: u.telefono || '', direcciones: direccionesDe(u), creado: u.creado });
+    telefono: u.telefono || '', direcciones: direccionesDe(u), creado: u.creado, alerta: u.alerta || null, permisos: u.rol === 'admin' ? PERMISOS : u.rol === 'equipo' ? u.permisos || [] : undefined });
 
   function vistaPedido(p, completo) {
     const v = { codigo: p.codigo, estado: p.estado, historial: p.historial, guia: p.guia || '',
@@ -173,7 +205,9 @@ function crearServidor(opciones = {}) {
     return (D.pedidos[codigo] = { codigo, usuario: usuarioId || null, estado: 'recibido', origen,
       historial: [{ estado: 'recibido', fecha: hoy }], resumen: texto(resumen, 300), creado: new Date().toISOString() });
   }
-  const pedidosDe = (id) => Object.values(D.pedidos).filter((p) => p.usuario === id);
+  // Un pedido eliminado sigue en la base de datos, pero para la página y el cliente ya no existe
+  const vivos = () => Object.values(D.pedidos).filter((p) => !p.eliminado);
+  const pedidosDe = (id) => vivos().filter((p) => p.usuario === id);
 
   async function comprobarClaveDe(u, clave) {
     const ok = await C.verificarClave(typeof clave === 'string' && clave.length <= 128 ? clave : '', u && u.hash, pimienta);
@@ -225,13 +259,15 @@ function crearServidor(opciones = {}) {
     const correo = correoValido(cuerpo.correo) || '';
     // Mismo límite exista o no la cuenta: así no se puede averiguar quién está registrado.
     if (!lim.permitir('entrar-ip:' + req.ip, 20, 15 * MIN)) falla(429, 'Demasiados intentos desde tu conexión. Espera 15 minutos.');
-    if (!lim.permitir('entrar-correo:' + C.sha256(correo), 6, 15 * MIN)) falla(429, 'Demasiados intentos con este correo. Espera 15 minutos.');
+    const cubo = 'entrar-correo:' + C.sha256(correo), tope = ajuste('intentos');
+    if (!lim.permitir(cubo, tope, ajuste('minutos') * MIN)) falla(429, 'Demasiados intentos con este correo. Espera ' + ajuste('minutos') + ' minutos.');
     const u = Object.values(D.usuarios).find((x) => x.correo === correo);
     const ok = await comprobarClaveDe(u, cuerpo.clave);
     if (!u || !ok || u.bloqueado) {
-      if (u) { u.fallos = (u.fallos || 0) + 1; db.guardar(); }
       db.auditar({ evento: 'entrar_fallo', usuario: u ? u.id : null, ip: ipCorta(req.ip) });
-      falla(401, 'Correo o contraseña incorrectos.');
+      if (u) fallo(u, req);
+      const quedan = tope - lim.usados(cubo); // se cuenta igual aunque el correo no exista
+      falla(401, 'Correo o contraseña incorrectos.' + (quedan <= 0 ? ' Espera ' + ajuste('minutos') + ' minutos para volver a intentar.' : quedan <= 2 ? (quedan === 1 ? ' Te queda 1 intento.' : ' Te quedan 2 intentos.') : ''));
     }
     u.fallos = 0;
     if (u.totp && u.totp.activo) {
@@ -239,7 +275,7 @@ function crearServidor(opciones = {}) {
       pasos2fa.set(C.sha256(paso), { usuario: u.id, expira: Date.now() + 5 * MIN, intentos: 0 });
       return { requiereDosPasos: true, paso };
     }
-    lim.reiniciar('entrar-correo:' + C.sha256(correo));
+    lim.reiniciar(cubo);
     db.auditar({ evento: 'entrar', usuario: u.id, ip: ipCorta(req.ip) });
     const s = nuevaSesion(res, req, u);
     return { ok: true, usuario: publico(u), csrf: s.csrf };
@@ -262,6 +298,7 @@ function crearServidor(opciones = {}) {
     }
     if (usado >= 0) u.totp.ultimoPaso = usado;
     pasos2fa.delete(clave);
+    lim.reiniciar('entrar-correo:' + C.sha256(u.correo));
     db.auditar({ evento: conRespaldo ? 'entrar_con_respaldo' : 'entrar', usuario: u.id, ip: ipCorta(req.ip) });
     const s = nuevaSesion(res, req, u);
     return { ok: true, usuario: publico(u), csrf: s.csrf, respaldoRestante: conRespaldo ? u.totp.respaldo.length : undefined };
@@ -271,6 +308,12 @@ function crearServidor(opciones = {}) {
     delete D.sesiones[ses.hash];
     db.guardar();
     borrarCookie(res);
+    return { ok: true };
+  });
+
+  ruta('POST', '/api/alerta/vista', { sesion: true }, ({ ses }) => {
+    delete ses.u.alerta;
+    db.guardar();
     return { ok: true };
   });
 
@@ -380,8 +423,10 @@ function crearServidor(opciones = {}) {
     if (!lim.permitir('clave:' + ses.u.id, 5, 15 * MIN)) falla(429, 'Demasiados intentos. Espera 15 minutos.');
     if (!(await comprobarClaveDe(ses.u, cuerpo.clave))) falla(401, 'La contraseña no es correcta.', { campo: 'clave' });
     if (ses.u.rol === 'admin') falla(403, 'La cuenta de administrador no se borra desde la página.');
-    for (const p of pedidosDe(ses.u.id)) p.usuario = null; // el pedido se conserva para la contabilidad, sin datos tuyos
+    if (ses.u.rol === 'equipo') falla(403, 'Primero pide que te quiten del equipo.');
+    for (const p of Object.values(D.pedidos)) if (p.usuario === ses.u.id) p.usuario = null; // el pedido se conserva para la contabilidad, sin datos tuyos
     cerrarSesionesDe(ses.u.id);
+    D.avisos = D.avisos.filter((a) => a.usuario !== ses.u.id);
     delete D.usuarios[ses.u.id];
     db.guardar();
     db.auditar({ evento: 'cuenta_borrada', usuario: ses.u.id, ip: ipCorta(req.ip) });
@@ -399,7 +444,7 @@ function crearServidor(opciones = {}) {
     const codigo = Codigo.normalizar(cuerpo.codigo);
     if (!codigo) falla(400, 'El código debe verse así: EP-XXXXX-XXXXX.', { campo: 'codigo' });
     const p = D.pedidos[codigo];
-    if (p && p.usuario && p.usuario !== ses.u.id) falla(404, 'No pudimos agregar ese código. Escríbenos si es tuyo.', { campo: 'codigo' });
+    if (p && (p.eliminado || (p.usuario && p.usuario !== ses.u.id))) falla(404, 'No pudimos agregar ese código. Escríbenos si es tuyo.', { campo: 'codigo' });
     if (!p && pedidosDe(ses.u.id).length >= MAX_PEDIDOS_CLIENTE) falla(400, 'Llegaste al máximo de pedidos guardados.');
     const pedido = p || nuevoPedido(codigo, ses.u.id, cuerpo.desdeCotizador ? 'cotizador' : 'cliente', cuerpo.resumen);
     pedido.usuario = ses.u.id;
@@ -413,7 +458,7 @@ function crearServidor(opciones = {}) {
     if (!lim.permitir('consulta:' + req.ip, 30, 10 * MIN)) falla(429, 'Demasiadas consultas. Espera unos minutos.');
     const codigo = Codigo.normalizar(cuerpo.codigo);
     const p = codigo && D.pedidos[codigo];
-    if (!p) falla(404, 'No encontramos ese código.');
+    if (!p || p.eliminado) falla(404, 'No encontramos ese código.', p ? { sinArchivo: true } : undefined);
     const v = vistaPedido(p);
     delete v.resumen;
     return { pedido: v };
@@ -421,7 +466,7 @@ function crearServidor(opciones = {}) {
 
   // Estadísticas propias (sinFicha: no cambia nada de la cuenta, así que no necesita la ficha anti-CSRF)
   ruta('POST', '/api/visita', { sinFicha: true }, ({ req, ses, cuerpo }) => {
-    if (ses && ses.u.rol === 'admin') return { ok: true }; // tus propias visitas no cuentan
+    if (ses && esPersonal(ses.u)) return { ok: true }; // las visitas del equipo no cuentan
     if (!lim.permitir('visita:' + req.ip, 60, 10 * MIN)) return { ok: true };
     stats.registrar({ pagina: cuerpo.pagina, evento: cuerpo.evento, referente: texto(cuerpo.referente, 300), ip: req.ip,
       ua: req.headers['user-agent'], pais: req.headers['cf-ipcountry'], ciudad: cabecera(req.headers['cf-ipcity']), host: req.headers.host });
@@ -429,22 +474,69 @@ function crearServidor(opciones = {}) {
   });
 
   // ---------- Administración (rol admin + verificación en dos pasos obligatoria) ----------
-  ruta('GET', '/api/admin/resumen', { admin: true }, () => {
-    const pedidos = Object.values(D.pedidos);
+  ruta('GET', '/api/admin/resumen', { personal: true }, () => {
+    const pedidos = vivos();
     const porEstado = Object.fromEntries(ESTADOS.map((e) => [e, pedidos.filter((p) => p.estado === e).length]));
-    return { usuarios: Object.values(D.usuarios).filter((u) => u.rol !== 'admin').length, pedidos: pedidos.length, porEstado,
+    return { usuarios: Object.values(D.usuarios).filter((u) => u.rol === 'cliente').length, pedidos: pedidos.length, porEstado,
       sesiones: Object.keys(D.sesiones).length, auditoria: db.verificarAuditoria() };
   });
 
-  ruta('GET', '/api/admin/pedidos', { admin: true }, () => ({
-    pedidos: Object.values(D.pedidos).sort((a, b) => String(b.creado).localeCompare(a.creado)).map((p) => vistaPedido(p, true)),
-    estados: ESTADOS
+  ruta('GET', '/api/admin/pedidos', { personal: 'pedidos' }, () => ({
+    pedidos: vivos().sort((a, b) => String(b.creado).localeCompare(a.creado)).map((p) => vistaPedido(p, true)),
+    estados: ESTADOS, eliminados: Object.values(D.pedidos).filter((p) => p.eliminado).length
   }));
 
-  ruta('POST', '/api/admin/pedido', { admin: true }, ({ req, ses, cuerpo }) => {
+  // Eliminar no borra: esconde el pedido y guarda quién, cuándo y por qué. Desde la página no hay forma de borrarlo del todo.
+  ruta('GET', '/api/admin/eliminados', { personal: 'eliminar' }, () => ({
+    pedidos: Object.values(D.pedidos).filter((p) => p.eliminado).sort((a, b) => String(b.eliminado.fecha).localeCompare(a.eliminado.fecha))
+      .map((p) => ({ ...vistaPedido(p, true), eliminado: { fecha: p.eliminado.fecha, motivo: p.eliminado.motivo, por: (D.usuarios[p.eliminado.por] || {}).nombre || 'Administrador' } }))
+  }));
+
+  ruta('POST', '/api/admin/pedido/eliminar', { personal: 'eliminar' }, ({ req, ses, cuerpo }) => {
+    const p = D.pedidos[Codigo.normalizar(cuerpo.codigo) || ''];
+    if (!p || p.eliminado) falla(404, 'Ese pedido ya no está en la lista.');
+    const motivo = texto(cuerpo.motivo, 120);
+    if (motivo.length < 3 || !sinControl(motivo)) falla(400, 'Escribe por qué lo eliminas.', { campo: 'motivo' });
+    p.eliminado = { fecha: new Date().toISOString(), por: ses.u.id, motivo };
+    db.guardar();
+    db.auditar({ evento: 'admin_pedido_eliminado', usuario: ses.u.id, pedido: p.codigo, estado: p.estado, ip: ipCorta(req.ip) });
+    return { ok: true };
+  });
+
+  ruta('POST', '/api/admin/pedido/restaurar', { personal: 'eliminar' }, ({ req, ses, cuerpo }) => {
+    const p = D.pedidos[Codigo.normalizar(cuerpo.codigo) || ''];
+    if (!p || !p.eliminado) falla(404, 'Ese pedido no está eliminado.');
+    delete p.eliminado;
+    db.guardar();
+    db.auditar({ evento: 'admin_pedido_restaurado', usuario: ses.u.id, pedido: p.codigo, estado: p.estado, ip: ipCorta(req.ip) });
+    return { ok: true, pedido: vistaPedido(p, true) };
+  });
+
+  ruta('GET', '/api/admin/ajustes', { admin: true }, () => ({
+    ajustes: ajustes(), limites: Object.fromEntries(Object.entries(AJUSTES).map(([k, [, min, max]]) => [k, { min, max }])),
+    correo: false, // cambia cuando se conecte el envío de correos
+    avisos: D.avisos.slice().reverse().slice(0, 20).map((a) => ({ fecha: a.fecha, fallos: a.fallos, enviado: a.enviado, lugar: a.lugar, correo: (D.usuarios[a.usuario] || {}).correo || 'cuenta borrada' }))
+  }));
+
+  ruta('POST', '/api/admin/ajustes', { admin: true }, ({ req, ses, cuerpo }) => {
+    const nuevos = {};
+    for (const [k, [, min, max]] of Object.entries(AJUSTES)) {
+      if (!Number.isInteger(cuerpo[k]) || cuerpo[k] < min || cuerpo[k] > max) falla(400, 'Elige un número entre ' + min + ' y ' + max + '.', { campo: k });
+      nuevos[k] = cuerpo[k];
+    }
+    if (nuevos.avisarDesde > nuevos.intentos) falla(400, 'El aviso debe llegar antes del bloqueo.', { campo: 'avisarDesde' });
+    const antes = ajustes();
+    D.ajustes = nuevos;
+    db.guardar();
+    db.auditar({ evento: 'admin_ajustes', usuario: ses.u.id, antes, ahora: nuevos, ip: ipCorta(req.ip) });
+    return { ok: true, ajustes: ajustes() };
+  });
+
+  ruta('POST', '/api/admin/pedido', { personal: 'pedidos' }, ({ req, ses, cuerpo }) => {
     const codigo = Codigo.normalizar(cuerpo.codigo);
     if (!codigo) falla(400, 'Código inválido.', { campo: 'codigo' });
     let p = D.pedidos[codigo];
+    if (p && p.eliminado) falla(409, 'Ese pedido está eliminado. Restáuralo desde Eliminados.', { campo: 'codigo' });
     if (!p) p = nuevoPedido(codigo, null, 'admin', cuerpo.resumen);
     if (cuerpo.estado !== undefined) {
       if (!ESTADOS.includes(cuerpo.estado)) falla(400, 'Estado inválido.', { campo: 'estado' });
@@ -471,17 +563,18 @@ function crearServidor(opciones = {}) {
     return { ok: true, pedido: vistaPedido(p, true) };
   });
 
-  ruta('GET', '/api/admin/usuarios', { admin: true }, () => ({
+  ruta('GET', '/api/admin/usuarios', { personal: 'clientes' }, () => ({
     usuarios: Object.values(D.usuarios).map((u) => ({ id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol,
       creado: u.creado, ultimoAcceso: u.ultimoAcceso || null, dosPasos: !!(u.totp && u.totp.activo),
       bloqueado: !!u.bloqueado, fallos: u.fallos || 0, pedidos: pedidosDe(u.id).length }))
       .sort((a, b) => String(b.creado).localeCompare(a.creado))
   }));
 
-  ruta('POST', '/api/admin/usuario/bloquear', { admin: true }, ({ req, ses, cuerpo }) => {
+  ruta('POST', '/api/admin/usuario/bloquear', { personal: 'claves' }, ({ req, ses, cuerpo }) => {
     const u = D.usuarios[texto(cuerpo.id, 40)];
     if (!u) falla(404, 'No existe ese usuario.');
     if (u.id === ses.u.id) falla(400, 'No te puedes bloquear a ti mismo.');
+    if (u.rol !== 'cliente' && ses.u.rol !== 'admin') falla(403, 'Solo el dueño puede hacer eso con alguien del equipo.');
     u.bloqueado = cuerpo.bloqueado === true;
     if (u.bloqueado) cerrarSesionesDe(u.id);
     db.guardar();
@@ -489,10 +582,11 @@ function crearServidor(opciones = {}) {
     return { ok: true };
   });
 
-  ruta('POST', '/api/admin/usuario/restablecer', { admin: true }, ({ req, ses, cuerpo }) => {
+  ruta('POST', '/api/admin/usuario/restablecer', { personal: 'claves' }, ({ req, ses, cuerpo }) => {
     const u = D.usuarios[texto(cuerpo.id, 40)];
     if (!u) falla(404, 'No existe ese usuario.');
     if (u.rol === 'admin') falla(400, 'La clave de un administrador se cambia desde la Raspberry.');
+    if (u.rol === 'equipo' && ses.u.rol !== 'admin') falla(403, 'Solo el dueño puede hacer eso con alguien del equipo.');
     for (const [h, r] of Object.entries(D.restablecer)) if (r.usuario === u.id) delete D.restablecer[h];
     const codigo = C.base32(crypto.randomBytes(8)).slice(0, 12);
     D.restablecer[C.sha256(codigo)] = { usuario: u.id, expira: Date.now() + 30 * MIN };
@@ -501,19 +595,113 @@ function crearServidor(opciones = {}) {
     return { ok: true, codigo: codigo.match(/.{4}/g).join('-'), minutos: 30 };
   });
 
-  ruta('GET', '/api/admin/estadisticas', { admin: true }, ({ url }) => {
+  ruta('GET', '/api/admin/estadisticas', { personal: 'visitas' }, ({ url }) => {
     const r = stats.resumen(Number(url.searchParams.get('dias')));
     const desde = r.serie[0].dia;
-    r.cuentasNuevas = Object.values(D.usuarios).filter((u) => u.rol !== 'admin' && diaDe(Date.parse(u.creado)) >= desde).length;
+    r.cuentasNuevas = Object.values(D.usuarios).filter((u) => u.rol === 'cliente' && diaDe(Date.parse(u.creado)) >= desde).length;
     return r;
   });
 
-  ruta('GET', '/api/admin/servidor', { admin: true }, () => ({ ...sistema.info(), clientes: Object.keys(D.usuarios).length, pedidos: Object.keys(D.pedidos).length }));
+  ruta('GET', '/api/admin/servidor', { personal: 'servidor' }, () => ({ ...sistema.info(), clientes: Object.keys(D.usuarios).length, pedidos: vivos().length }));
 
-  ruta('GET', '/api/admin/auditoria', { admin: true }, () => {
+  ruta('GET', '/api/admin/auditoria', { personal: 'actividad' }, () => {
     const nombres = Object.fromEntries(Object.values(D.usuarios).map((u) => [u.id, u.correo]));
     return { integridad: db.verificarAuditoria(),
-      eventos: db.ultimosEventos(200).map((e) => ({ ...e, quien: nombres[e.usuario] || (e.usuario ? 'cuenta borrada' : '—') })) };
+      eventos: db.ultimosEventos(200).map((e) => ({ ...e, quien: nombres[e.usuario] || (e.usuario ? 'cuenta borrada' : '—'), aQuien: e.objetivo ? nombres[e.objetivo] || 'cuenta borrada' : undefined })) };
+  });
+
+  // ---------- Equipo (solo el dueño) ----------
+  const equipo = () => Object.values(D.usuarios).filter((u) => u.rol === 'equipo');
+  const duenos = () => Object.values(D.usuarios).filter((u) => u.rol === 'admin');
+  function permisosDe(v) {
+    if (!Array.isArray(v) || v.some((p) => !PERMISOS.includes(p))) falla(400, 'Permiso desconocido.');
+    const p = new Set(v);
+    if (p.has('eliminar')) p.add('pedidos'); // sin ver la lista no se puede eliminar de ella
+    if (p.has('claves')) p.add('clientes');
+    return PERMISOS.filter((x) => p.has(x));
+  }
+  // Dar poder sobre los datos pide otra vez la contraseña: una sesión olvidada abierta no alcanza
+  async function confirmarDueno(ses, clave) {
+    if (!lim.permitir('clave:' + ses.u.id, 10, 15 * MIN)) falla(429, 'Demasiados intentos. Espera 15 minutos.');
+    if (!(await comprobarClaveDe(ses.u, clave))) falla(401, 'Tu contraseña no es correcta.', { campo: 'clave' });
+  }
+
+  ruta('GET', '/api/admin/equipo', { admin: true }, () => ({
+    permisos: PERMISOS,
+    equipo: equipo().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((u) => ({ id: u.id, nombre: u.nombre, correo: u.correo, permisos: u.permisos || [],
+      dosPasos: !!(u.totp && u.totp.activo), bloqueado: !!u.bloqueado, ultimoAcceso: u.ultimoAcceso || null, desde: u.equipoDesde,
+      conectado: Object.values(D.sesiones).some((s) => s.usuario === u.id && Date.now() - s.vista < 2 * MIN) }))
+  }));
+
+  ruta('POST', '/api/admin/equipo/guardar', { admin: true }, async ({ req, ses, cuerpo }) => {
+    const permisos = permisosDe(cuerpo.permisos);
+    const correo = correoValido(cuerpo.correo);
+    await confirmarDueno(ses, cuerpo.clave);
+    const u = correo && Object.values(D.usuarios).find((x) => x.correo === correo);
+    if (!u) falla(404, 'No hay ninguna cuenta con ese correo. Pídele que la cree primero en la página.', { campo: 'correo' });
+    if (u.rol === 'admin') falla(400, 'Esa es la cuenta del dueño.', { campo: 'correo' });
+    if (u.bloqueado) falla(400, 'Esa cuenta está bloqueada. Desbloquéala primero.', { campo: 'correo' });
+    const nuevo = u.rol !== 'equipo';
+    if (nuevo && equipo().length >= MAX_EQUIPO) falla(400, 'El equipo puede tener hasta ' + MAX_EQUIPO + ' personas.');
+    const antes = nuevo ? null : u.permisos || [];
+    Object.assign(u, { rol: 'equipo', permisos });
+    if (nuevo) { u.equipoDesde = new Date().toISOString(); u.leidos = { todos: mensajes.lista.length }; }
+    db.guardar();
+    db.auditar({ evento: nuevo ? 'equipo_agregado' : 'equipo_permisos', usuario: ses.u.id, objetivo: u.id, antes, ahora: permisos, ip: ipCorta(req.ip) });
+    return { ok: true, nuevo };
+  });
+
+  ruta('POST', '/api/admin/equipo/quitar', { admin: true }, ({ req, ses, cuerpo }) => {
+    const u = D.usuarios[texto(cuerpo.id, 40)];
+    if (!u || u.rol !== 'equipo') falla(404, 'Esa persona ya no está en el equipo.');
+    u.rol = 'cliente';
+    delete u.permisos; delete u.equipoDesde; delete u.leidos;
+    cerrarSesionesDe(u.id); // pierde el acceso en este mismo instante
+    db.guardar();
+    db.auditar({ evento: 'equipo_quitado', usuario: ses.u.id, objetivo: u.id, ip: ipCorta(req.ip) });
+    return { ok: true };
+  });
+
+  // ---------- Mensajes internos ----------
+  // Cada trabajador ve el canal de todos y su conversación con el dueño. El dueño ve todas: por ahí pasa todo.
+  function canalDe(u, con) {
+    if (con === 'todos') return 'todos';
+    if (u.rol !== 'admin') return u.id;
+    const t = D.usuarios[texto(con, 40)];
+    if (!t || (t.rol !== 'equipo' && !mensajes.lista.some((m) => m.canal === t.id))) falla(404, 'Esa persona ya no está en el equipo.');
+    return t.id;
+  }
+  ruta('GET', '/api/equipo/buzon', { personal: true }, ({ ses }) => {
+    const u = ses.u, leidos = u.leidos || {};
+    const fila = (id, nombre, canal, extra) => ({ id, nombre, ...mensajes.resumen(canal, u.id, leidos[canal] || 0), ...extra });
+    const lista = [fila('todos', 'Todo el equipo', 'todos')];
+    if (u.rol === 'admin') {
+      const ids = new Set(equipo().map((x) => x.id));
+      for (const m of mensajes.lista) if (m.canal !== 'todos') ids.add(m.canal); // también lo hablado con quien ya salió
+      for (const id of ids) { const x = D.usuarios[id], ex = !x || x.rol !== 'equipo'; lista.push(fila(id, x ? x.nombre : 'Cuenta borrada', id, { salio: ex })); }
+    } else lista.push(fila('dueno', (duenos()[0] || { nombre: 'Administración' }).nombre, u.id));
+    return { conversaciones: lista, integro: mensajes.integro };
+  });
+  ruta('GET', '/api/equipo/mensajes', { personal: true }, ({ ses, url }) => {
+    const antes = Number(url.searchParams.get('antes'));
+    const r = mensajes.leer(canalDe(ses.u, url.searchParams.get('con')), Number.isInteger(antes) && antes > 0 ? antes : Infinity);
+    return { hayMas: r.hayMas, mensajes: r.mensajes.map((m) => ({ n: m.n, nombre: m.nombre, texto: m.texto, fecha: m.fecha, mio: m.autor === ses.u.id })) };
+  });
+  ruta('POST', '/api/equipo/mensaje', { personal: true }, ({ ses, cuerpo }) => {
+    if (!lim.permitir('mensaje:' + ses.u.id, 30, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
+    const canal = canalDe(ses.u, cuerpo.con);
+    if (ses.u.rol === 'admin' && canal !== 'todos' && D.usuarios[canal].rol !== 'equipo') falla(400, 'Esa persona ya no está en el equipo.');
+    const t = texto(cuerpo.texto, 2000).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    if (!t) falla(400, 'Escribe el mensaje.');
+    const m = mensajes.agregar(canal, ses.u, t);
+    ses.u.leidos = { ...ses.u.leidos, [canal]: m.n };
+    db.guardar();
+    return { ok: true, n: m.n };
+  });
+  ruta('POST', '/api/equipo/leido', { personal: true }, ({ ses, cuerpo }) => {
+    const canal = canalDe(ses.u, cuerpo.con), n = Number.isInteger(cuerpo.n) ? Math.min(cuerpo.n, mensajes.lista.length) : 0;
+    if (n > ((ses.u.leidos || {})[canal] || 0)) { ses.u.leidos = { ...ses.u.leidos, [canal]: n }; db.guardar(); }
+    return { ok: true };
   });
 
   // Restablecer la contraseña con el código que te dio EasyPrint (por WhatsApp o Instagram)
@@ -599,13 +787,14 @@ function crearServidor(opciones = {}) {
         cuerpo = await leerCuerpo(req);
       }
       const ses = sesionDe(req);
-      if ((r.sesion || r.admin) && !ses) falla(401, 'Tu sesión terminó. Vuelve a entrar.', { sinSesion: true });
+      if ((r.sesion || r.admin || r.personal) && !ses) falla(401, 'Tu sesión terminó. Vuelve a entrar.', { sinSesion: true });
       if (ses && !r.sinFicha && req.method === 'POST' && !C.iguales(req.headers['x-ep3d-csrf'] || '', ses.s.csrf)) {
         falla(403, 'Petición rechazada por seguridad. Recarga la página.');
       }
-      if (r.admin) {
-        if (ses.u.rol !== 'admin') falla(403, 'No tienes permiso.');
+      if (r.admin || r.personal) {
+        if (r.admin ? ses.u.rol !== 'admin' : !esPersonal(ses.u)) falla(403, 'No tienes permiso.');
         if (!(ses.u.totp && ses.u.totp.activo)) falla(403, 'Activa la verificación en dos pasos para usar el panel.', { necesitaDosPasos: true });
+        if (typeof r.personal === 'string' && !puede(ses.u, r.personal)) falla(403, 'No tienes permiso para esto. Pídeselo al dueño.', { sinPermiso: true });
       }
       const resultado = await r.fn({ req, res, url, cuerpo, ses });
       enviar(res, 200, resultado);

@@ -65,3 +65,20 @@ Pide el ID de la cuenta y una clave de API con permiso de Workers AI. La clave s
 - Límites: 8 preguntas cada 10 minutos por visitante y 400 al día. Si se acaba el cupo, sigue con lo que sabe.
 - Un filtro bloquea enlaces, teléfonos y precios que no estén en `config.js`.
 - Apagarla y borrar la clave: `sudo bash servidor/asistente.sh apagar`
+
+## Discos USB (SSD) y copias
+
+La Raspberry puede tener uno o varios discos USB. Cada uno guarda una copia completa de cuentas, pedidos, mensajes y registro, más los archivos 3D ya revisados. Se copia cada hora, cifrado, y cada copia se vuelve a leer para comprobarla.
+
+    sudo bash servidor/disco.sh ver                      # qué discos hay
+    sudo bash servidor/disco.sh preparar /dev/sda ssd1   # BORRA ese disco y lo deja listo
+    sudo bash servidor/disco.sh copiar                   # copia ahora
+    sudo bash servidor/disco.sh expulsar ssd1            # antes de desconectarlo
+    sudo bash servidor/disco.sh restaurar                # recupera la última copia
+    sudo bash servidor/disco.sh archivos ssd1            # recupera los archivos 3D
+
+La frase de recuperación que escribes al preparar el primer disco es lo único que abre las copias en otra Raspberry. Anótala en papel. Se guardan 60 días de copias y una por mes durante un año.
+
+## Equipo de trabajo
+
+La persona crea su cuenta en la página, tú la sumas en el panel (Equipo) con los permisos que quieras, y ella activa la verificación en dos pasos. Los mensajes internos se guardan cifrados en `mensajes.ep3d`; el dueño puede leer todas las conversaciones.

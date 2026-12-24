@@ -137,6 +137,22 @@
       .then(function () { ocupado(f, false); });
   });
 
+  // Alguien falló la contraseña varias veces: se avisa una sola vez, al entrar
+  function pintarAlerta() {
+    var a = usuario.alerta, vieja = $('alerta-intentos');
+    if (vieja) vieja.remove();
+    if (!a) return;
+    var caja = el('div', { id: 'alerta-intentos', 'class': 'alerta-intentos', role: 'alert' }), t = el('p'), acc = el('div');
+    var pais = ''; try { pais = a.pais ? new Intl.DisplayNames(['es'], { type: 'region' }).of(a.pais) : ''; } catch (x) { /* sin nombre */ }
+    var lugar = [a.ciudad, pais].filter(Boolean).join(', ');
+    t.appendChild(el('strong', null, 'Escribieron mal tu contraseña ' + a.n + ' veces'));
+    t.appendChild(document.createTextNode(('Fue el ' + fechaHora.format(new Date(a.fecha)) + (lugar ? ', cerca de ' + lugar : '') + '. No lograron entrar con esos intentos. Si no fuiste tú, cambia tu contraseña.').replace('..', '.')));
+    var ok = el('button', { type: 'button', 'class': 'boton boton--borde boton--peq' }, 'Fui yo'), cambiar = el('a', { 'class': 'boton boton--peq', href: '#seguridad' }, 'Cambiar contraseña');
+    [ok, cambiar].forEach(function (b) { b.addEventListener('click', function () { A.post('alerta/vista', {}).then(function () { delete usuario.alerta; caja.remove(); }).catch(fallo); }); acc.appendChild(b); });
+    caja.appendChild(t); caja.appendChild(acc);
+    $('aviso').parentNode.insertBefore(caja, $('aviso'));
+  }
+
   // ---------- Direcciones ----------
   function llenarPerfil(u) {
     $('perfil-nombre').value = u.nombre || '';
@@ -262,7 +278,7 @@
       pintarDosPasos();
       $('dos-pasos-apagado').hidden = true;
       cargarSesiones();
-      if (usuario.rol === 'admin') $('ir-panel').hidden = false;
+      if (usuario.rol !== 'cliente') $('ir-panel').hidden = false;
     }).catch(function (err) { if (!fallo(err)) mensaje('activar-mensaje', err.message); }).then(function () { ocupado(f, false); });
   });
 
@@ -353,7 +369,9 @@
     var primer = String(usuario.nombre || '').split(' ')[0];
     $('hola').textContent = 'Hola, ' + primer;
     $('correo-usuario').textContent = usuario.correo;
-    $('ir-panel').hidden = usuario.rol !== 'admin';
+    $('ir-panel').hidden = usuario.rol === 'cliente';
+    if (usuario.rol === 'equipo') $('ir-panel').textContent = 'Panel del equipo';
+    pintarAlerta();
   }
 
   A.sesion().then(function (r) {
@@ -367,8 +385,8 @@
       var m = sessionStorage.getItem('ep3d_aviso');
       if (m) { aviso(m, 'error'); sessionStorage.removeItem('ep3d_aviso'); }
     } catch (x) { /* nada */ }
-    if (usuario.rol === 'admin' && !usuario.dosPasos) {
-      aviso('Eres administrador: activa la verificación en dos pasos para poder usar el panel.', 'error');
+    if (usuario.rol !== 'cliente' && !usuario.dosPasos) {
+      aviso((usuario.rol === 'admin' ? 'Eres administrador' : 'Ya haces parte del equipo') + ': activa la verificación en dos pasos para poder usar el panel.', 'error');
       if (!location.hash) location.hash = '#seguridad';
     }
     verSeccion();

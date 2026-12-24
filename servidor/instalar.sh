@@ -62,6 +62,12 @@ instalar_app() {
   systemctl daemon-reload
   systemctl enable easyprint3d-web >/dev/null 2>&1
   systemctl restart easyprint3d-web
+  # Si ya tienes discos USB, se actualiza lo que hace sus copias
+  if [[ -f /opt/easyprint3d/disco.sh ]]; then
+    install -o root -g root -m 0755 "$AQUI/disco.sh" /opt/easyprint3d/
+    install -o root -g root -m 0644 "$AQUI"/systemd/easyprint3d-respaldo.* /etc/systemd/system/
+    systemctl daemon-reload
+  fi
   # Si ya conectaste la IA del asistente, también se actualiza (sin tocar tu clave)
   if systemctl is-enabled --quiet easyprint3d-asistente 2>/dev/null; then
     install -o root -g root -m 0644 "$AQUI/asistente/asistente.js" "$AQUI/../assets/js/config.js" /opt/easyprint3d/asistente/

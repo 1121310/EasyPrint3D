@@ -1,0 +1,97 @@
+// Equipo con permisos y mensajes internos
+'use strict';
+process.env.EP3D_SCRYPT_N = String(2 ** 12);
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const C = require('../servidor/app/cripto');
+const { Mensajes } = require('../servidor/app/mensajes');
+const { crearServidor } = require('../servidor/app/servidor');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ep3d-e-')), CLAVE = 'Filamento-Azul-2026!', COD = 'EP-7KM3Q-X9TWA';
+let srv, base, jefe, ana, beto, ip = 1;
+function navegador() {
+  const n = { cookie: '', csrf: '' };
+  n.pedir = async (m, ruta, cuerpo, extra) => {
+    const h = { 'x-real-ip': '198.51.100.' + (ip++ % 250), ...extra };
+    if (n.cookie) h.cookie = n.cookie;
+    if (m === 'POST') Object.assign(h, { 'content-type': 'application/json', 'x-ep3d': '1', 'x-ep3d-csrf': n.csrf });
+    const r = await fetch(base + ruta, { method: m, headers: h, body: cuerpo && JSON.stringify(cuerpo) }), sc = r.headers.get('set-cookie');
+    if (sc) n.cookie = sc.split(';')[0];
+    const j = await r.json(); if (j.csrf) n.csrf = j.csrf;
+    return { status: r.status, j };
+  };
+  return n;
+}
+test.before(async () => {
+  srv = crearServidor({ dir }); await new Promise((ok) => srv.listen(0, '127.0.0.1', ok)); base = 'http://127.0.0.1:' + srv.address().port;
+  const s = C.nuevoSecretoTotp();
+  srv.db.datos.usuarios.jefe = { id: 'jefe', nombre: 'Jaime', correo: 'jefe@easyprint.co', rol: 'admin', hash: await C.hashClave(CLAVE, srv.db.claves.pimienta), creado: new Date().toISOString(), totp: { secreto: s, activo: true, ultimoPaso: -1, respaldo: [] } };
+  jefe = navegador(); ana = navegador();
+  let r = await jefe.pedir('POST', '/api/entrar', { correo: 'jefe@easyprint.co', clave: CLAVE });
+  r = await jefe.pedir('POST', '/api/entrar/dos-pasos', { paso: r.j.paso, codigo: C.hotp(C.desdeBase32(s), C.pasoTotp()) }); assert.equal(r.status, 200);
+  await ana.pedir('POST', '/api/registro', { nombre: 'Ana Pérez', correo: 'ana@correo.co', clave: CLAVE, acepta: true });
+  await ana.pedir('POST', '/api/pedidos/vincular', { codigo: COD, resumen: '10 llaveros' });
+});
+test.after(() => { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+const dosPasos = async (n) => { const r = await n.pedir('POST', '/api/dos-pasos/iniciar', {}); assert.equal((await n.pedir('POST', '/api/dos-pasos/activar', { codigo: C.hotp(C.desdeBase32(r.j.secreto), C.pasoTotp()) })).status, 200); };
+const dar = (permisos, correo = 'beto@correo.co', clave = CLAVE) => jefe.pedir('POST', '/api/admin/equipo/guardar', { correo, permisos, clave });
+
+test('equipo: solo el dueño da acceso, con su contraseña, a una cuenta que ya existe', async () => {
+  beto = navegador();
+  await beto.pedir('POST', '/api/registro', { nombre: 'Beto Ruiz', correo: 'beto@correo.co', clave: CLAVE, acepta: true });
+  assert.equal((await beto.pedir('GET', '/api/admin/pedidos')).status, 403);
+  assert.equal((await ana.pedir('POST', '/api/admin/equipo/guardar', { correo: 'ana@correo.co', permisos: ['pedidos'], clave: CLAVE })).status, 403);
+  assert.equal((await dar(['pedidos'], 'beto@correo.co', 'otra-clave-cualquiera')).status, 401);
+  assert.equal((await dar(['pedidos'], 'nadie@correo.co')).status, 404);
+  assert.equal((await dar(['todo'])).status, 400);
+  assert.equal((await dar(['pedidos'], 'jefe@easyprint.co')).status, 400);
+  assert.equal((await dar(['pedidos'])).status, 200);
+});
+test('equipo: exige dos pasos y respeta cada permiso', async () => {
+  let r = await beto.pedir('GET', '/api/admin/pedidos'); assert.equal(r.status, 403); assert.equal(r.j.necesitaDosPasos, true);
+  await dosPasos(beto);
+  assert.equal((await beto.pedir('GET', '/api/admin/pedidos')).status, 200);
+  assert.equal((await beto.pedir('POST', '/api/admin/pedido', { codigo: COD, estado: 'confirmado' })).status, 200);
+  for (const [m, u, c] of [['GET', '/api/admin/usuarios'], ['GET', '/api/admin/estadisticas'], ['GET', '/api/admin/servidor'], ['GET', '/api/admin/auditoria'], ['GET', '/api/admin/eliminados'], ['POST', '/api/admin/pedido/eliminar', { codigo: COD, motivo: 'prueba' }], ['POST', '/api/admin/usuario/restablecer', { id: 'x' }], ['POST', '/api/admin/usuario/bloquear', { id: 'x' }],
+    ['GET', '/api/admin/equipo'], ['POST', '/api/admin/equipo/guardar', { correo: 'beto@correo.co', permisos: ['servidor'], clave: CLAVE }], ['POST', '/api/admin/equipo/quitar', { id: 'x' }], ['GET', '/api/admin/ajustes'], ['POST', '/api/admin/ajustes', { intentos: 15, minutos: 5, avisarDesde: 2 }]])
+    assert.equal((await beto.pedir(m, u, c)).status, 403, m + ' ' + u);
+});
+test('equipo: no puede tocar la contraseña del dueño ni la de un compañero', async () => {
+  await dar(['claves']); const us = srv.db.datos.usuarios, id = (c) => Object.values(us).find((u) => u.correo === c).id;
+  assert.deepEqual((await beto.pedir('GET', '/api/sesion')).j.usuario.permisos, ['clientes', 'claves'], 'claves incluye ver clientes, y pedidos se retiró al instante');
+  assert.equal((await beto.pedir('GET', '/api/admin/pedidos')).status, 403);
+  await jefe.pedir('POST', '/api/admin/equipo/guardar', { correo: 'ana@correo.co', permisos: [], clave: CLAVE });
+  for (const c of ['jefe@easyprint.co', 'ana@correo.co']) for (const r of ['restablecer', 'bloquear']) assert.ok([400, 403].includes((await beto.pedir('POST', '/api/admin/usuario/' + r, { id: id(c), bloqueado: true })).status), c + ' ' + r);
+  assert.ok(!us[id('jefe@easyprint.co')].bloqueado && !us[id('ana@correo.co')].bloqueado);
+  const r = await beto.pedir('GET', '/api/admin/usuarios'); assert.ok(!JSON.stringify(r.j).includes('scrypt'), 'nadie ve contraseñas');
+});
+test('mensajes: canal de todos y conversación privada con el dueño', async () => {
+  await dosPasos(ana);
+  const M = (n, con, texto) => n.pedir('POST', '/api/equipo/mensaje', { con, texto }), id = (c) => Object.values(srv.db.datos.usuarios).find((u) => u.correo === c).id;
+  assert.equal((await M(jefe, 'todos', 'Buenos días\u202e')).status, 200);
+  assert.equal((await M(beto, 'dueno', 'Se acabó el PETG')).status, 200);
+  assert.equal((await M(jefe, id('beto@correo.co'), 'Ya compro')).status, 200);
+  const leer = async (n, con) => (await n.pedir('GET', '/api/equipo/mensajes?con=' + con)).j.mensajes.map((m) => m.texto);
+  assert.deepEqual(await leer(ana, 'todos'), ['Buenos días']);
+  assert.deepEqual(await leer(beto, 'dueno'), ['Se acabó el PETG', 'Ya compro']);
+  assert.deepEqual(await leer(ana, id('beto@correo.co')), [], 'pida lo que pida, un trabajador solo ve lo suyo');
+  assert.deepEqual(await leer(jefe, id('beto@correo.co')), ['Se acabó el PETG', 'Ya compro']);
+  const b = (await jefe.pedir('GET', '/api/equipo/buzon')).j.conversaciones.find((c) => c.nombre === 'Beto Ruiz'); assert.equal(b.nuevos, 0);
+  assert.equal((await ana.pedir('GET', '/api/equipo/buzon')).j.conversaciones[0].nuevos, 1);
+  await ana.pedir('POST', '/api/equipo/leido', { con: 'todos', n: 1 }); assert.equal((await ana.pedir('GET', '/api/equipo/buzon')).j.conversaciones[0].nuevos, 0);
+  assert.equal((await M(jefe, 'todos', '  \n ')).status, 400);
+});
+test('mensajes: cifrados en disco, y se nota si alguien los toca', () => {
+  const f = path.join(dir, 'mensajes.ep3d'), crudo = fs.readFileSync(f, 'utf8'), k = srv.db.claves.datos;
+  for (const t of ['PETG', 'Beto', 'todos']) assert.ok(!crudo.includes(t) && !Buffer.from(crudo, 'base64').toString('latin1').includes(t));
+  const l = crudo.trim().split('\n'), en = (lineas) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ep3d-m-')); fs.mkdirSync(d + '/copias'); fs.writeFileSync(d + '/mensajes.ep3d', lineas.join('\n') + '\n'); const m = new Mensajes(d, k); fs.rmSync(d, { recursive: true }); return m; };
+  assert.ok(en(l).integro); assert.equal(en(l).lista.length, 3);
+  assert.ok(!en([l[0], l[2]]).integro, 'quitar uno'); assert.ok(!en([l[1], l[0], l[2]]).integro, 'cambiar el orden');
+});
+test('equipo: al quitarlo pierde el acceso al instante y todo queda registrado', async () => {
+  const id = Object.values(srv.db.datos.usuarios).find((u) => u.correo === 'beto@correo.co').id;
+  assert.equal((await beto.pedir('POST', '/api/cuenta/borrar', { clave: CLAVE })).status, 403);
+  assert.equal((await jefe.pedir('POST', '/api/admin/equipo/quitar', { id })).status, 200);
+  assert.equal((await beto.pedir('GET', '/api/equipo/buzon')).status, 401);
+  const r = await jefe.pedir('GET', '/api/admin/auditoria'), ev = r.j.eventos.map((e) => e.evento); assert.ok(r.j.integridad.ok);
+  for (const e of ['equipo_agregado', 'equipo_permisos', 'equipo_quitado']) assert.ok(ev.includes(e), e);
+  assert.equal((await jefe.pedir('GET', '/api/equipo/mensajes?con=' + id)).j.mensajes.length, 2, 'lo hablado se conserva');
+});
