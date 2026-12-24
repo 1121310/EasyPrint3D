@@ -7,8 +7,6 @@
   function valido(n) { return Object.prototype.hasOwnProperty.call(COLORES, n); }
   function pintar(n) {
     raiz.setAttribute('data-filamento', n);
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', COLORES[n]);
   }
   var actual = 'amarillo';
   try { var g = localStorage.getItem('ep3d_filamento'); if (valido(g)) actual = g; } catch (e) { /* sin almacenamiento */ }
