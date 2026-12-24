@@ -7,9 +7,24 @@ const { Mensajes } = require('../servidor/app/mensajes');
 const { crearServidor } = require('../servidor/app/servidor');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ep3d-e-')), CLAVE = 'Filamento-Azul-2026!', COD = 'EP-7KM3Q-X9TWA';
 let srv, base, jefe, ana, beto, ip = 1;
+const Sobre = require('../assets/js/sobre.js');
+async function cerrado(n, m, ruta, cuerpo) { // como assets/js/api.js
+  const cab = { cookie: n.cookie, 'x-ep3d': '1', 'x-ep3d-csrf': n.csrf, 'x-real-ip': '198.51.100.7' };
+  if (!n.canal || n.canalDe !== n.csrf) {
+    let mal; n.canalDe = n.csrf;
+    n.canal = await Sobre.acordar(async (pub) => { const r = await fetch(base + '/api/sobre/abrir', { method: 'POST', headers: { ...cab, 'content-type': 'application/json' }, body: JSON.stringify({ pub }) }), j = await r.json(); if (r.status !== 200) { mal = { status: r.status, j }; throw new Error('abrir'); } return j; }).catch((e) => { if (!mal) throw e; });
+    if (mal) return mal;
+  }
+  const s = await n.canal.cerrar({ m, u: ruta }, cuerpo instanceof Uint8Array ? cuerpo : Buffer.from(m === 'POST' ? JSON.stringify(cuerpo || {}) : ''));
+  const r = await fetch(base + `/api/sobre?c=${n.canal.id}&n=${s.n}`, { method: 'POST', headers: { ...cab, 'content-type': 'application/octet-stream' }, body: s.datos });
+  if ((r.headers.get('content-type') || '').startsWith('application/json')) return { status: r.status, j: await r.json() };
+  const p = await n.canal.abrir(s.n, await r.arrayBuffer());
+  return p.cabeza.b ? { status: p.cabeza.s, b: Buffer.from(p.cuerpo) } : { status: p.cabeza.s, j: JSON.parse(Buffer.from(p.cuerpo).toString()) };
+}
 function navegador() {
   const n = { cookie: '', csrf: '' };
   n.pedir = async (m, ruta, cuerpo, extra) => {
+    if (ruta.startsWith('/api/equipo/') && !extra) return cerrado(n, m, ruta, cuerpo);
     const h = { 'x-real-ip': '198.51.100.' + (ip++ % 250), ...extra };
     if (n.cookie) h.cookie = n.cookie;
     if (m === 'POST') Object.assign(h, { 'content-type': 'application/json', 'x-ep3d': '1', 'x-ep3d-csrf': n.csrf });
@@ -79,8 +94,8 @@ test('mensajes: canal de todos y conversación privada con el dueño', async () 
   await ana.pedir('POST', '/api/equipo/leido', { con: 'todos', n: 1 }); assert.equal((await ana.pedir('GET', '/api/equipo/buzon')).j.conversaciones[0].nuevos, 0);
   assert.equal((await M(jefe, 'todos', '  \n ')).status, 400);
 });
-const bin = async (n, u, b, tipo = 'application/octet-stream') => { const r = await fetch(base + u, { method: 'POST', body: b, headers: { cookie: n.cookie, 'content-type': tipo, 'x-ep3d': '1', 'x-ep3d-csrf': n.csrf } }); return { status: r.status, j: await r.json() }; };
-const bajar = (n, id, mas = '') => fetch(base + '/api/equipo/archivo?id=' + id + mas, { headers: { cookie: n.cookie } });
+const bin = (n, u, b) => cerrado(n, 'POST', u, b);
+async function bajar(n, id) { const t = []; for (let i = 0; ; i++) { const r = await n.pedir('GET', `/api/equipo/archivo?id=${id}&n=${i}`); if (r.status !== 200) return i ? { status: 200, b: Buffer.concat(t) } : r; t.push(r.b); } }
 async function mandar(n, con, nombre, b) {
   const r = await n.pedir('POST', '/api/equipo/archivo/iniciar', { con, nombre, tam: b.length, texto: 'mira' }); assert.equal(r.status, 200, r.j.error); let f;
   for (let i = 0; i * r.j.parte < b.length; i++) { f = await bin(n, `/api/equipo/archivo/parte?id=${r.j.id}&n=${i}`, b.subarray(i * r.j.parte, (i + 1) * r.j.parte)); assert.equal(f.status, 200, f.j.error); }
@@ -90,30 +105,39 @@ const crypto = require('node:crypto'), P = 4 * 1048576;
 test('archivos: van por partes, cifrados, y solo los abre quien está en la conversación', async () => {
   const foto = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]), Buffer.from('SECRETO-VISIBLE'.repeat(50)), crypto.randomBytes(P * 2)]);
   const id = await mandar(beto, 'dueno', '../../mal\u202egnp.<b>.png', foto);
-  let r = await bajar(jefe, id, '&ver=1'); assert.equal(r.headers.get('content-type'), 'image/png'); assert.match(r.headers.get('content-security-policy'), /sandbox/);
-  assert.ok(Buffer.from(await r.arrayBuffer()).equals(foto)); assert.equal((await bajar(beto, id)).status, 200);
+  const r = await bajar(jefe, id); assert.ok(r.b.equals(foto)); assert.equal((await bajar(beto, id)).status, 200);
   assert.equal((await bajar(ana, id)).status, 404, 'otro trabajador no'); assert.equal((await bajar(navegador(), id)).status, 401);
   const m = (await jefe.pedir('GET', '/api/equipo/mensajes?con=' + Object.values(srv.db.datos.usuarios).find((u) => u.correo === 'beto@correo.co').id)).j.mensajes.at(-1);
-  assert.equal(m.texto, 'mira'); assert.equal(m.archivo.nombre, '_.._malgnp._b_.png'); assert.equal(m.archivo.tam, foto.length);
+  assert.equal(m.texto, 'mira'); assert.equal(m.archivo.nombre, '_.._malgnp._b_.png'); assert.equal(m.archivo.tam, foto.length); assert.equal(m.archivo.tipo, 'image/png');
   const f = path.join(dir, 'archivos', id + '.ep3d'), crudo = fs.readFileSync(f); assert.ok(!crudo.includes('SECRETO')); assert.equal(fs.statSync(f).mode & 0o777, 0o600);
   // Partes cambiadas de lugar: no se entrega nada
   const g = P + 33, c = Buffer.concat([crudo.subarray(g, 2 * g), crudo.subarray(0, g), crudo.subarray(2 * g)]); fs.writeFileSync(f, c); assert.equal((await bajar(jefe, id)).status, 500); fs.writeFileSync(f, crudo);
 });
-test('archivos: rechaza programas, tamaños falsos y subidas ajenas; un html nunca se abre como página', async () => {
+test('archivos: rechaza programas, tamaños falsos y subidas ajenas; un html no pasa por foto', async () => {
   const ini = (n, o) => n.pedir('POST', '/api/equipo/archivo/iniciar', { con: 'todos', nombre: 'a.stl', tam: 10, ...o });
   for (const [o, e] of [[{ nombre: 'virus.EXE' }, 400], [{ nombre: 'x.html' }, 400], [{ nombre: '..' }, 400], [{ tam: 0 }, 400], [{ tam: 1.5 }, 400], [{ tam: 501 * 1048576 }, 413]]) assert.equal((await ini(ana, o)).status, e, JSON.stringify(o));
   const id = (await ini(ana)).j.id, u = `/api/equipo/archivo/parte?id=${id}&n=`;
   assert.equal((await bin(jefe, u + 0, Buffer.alloc(10))).status, 404); assert.equal((await bin(ana, u + 1, Buffer.alloc(10))).status, 409); assert.equal((await bin(ana, u + 0, Buffer.alloc(11))).status, 400);
-  assert.equal((await bin(ana, u + 0, Buffer.alloc(10), 'text/plain')).status, 403);
   assert.equal((await ana.pedir('POST', '/api/equipo/archivo/cancelar', { id })).status, 200); assert.ok(!fs.readdirSync(path.join(dir, 'archivos')).some((n) => n.endsWith('.parcial')));
-  const p = await mandar(ana, 'todos', 'foto.png', Buffer.from('<script>alert(1)</script>')), r = await bajar(jefe, p, '&ver=1');
-  assert.equal(r.headers.get('content-type'), 'application/octet-stream'); assert.match(r.headers.get('content-disposition'), /^attachment/);
+  const p = await mandar(ana, 'todos', 'foto.png', Buffer.from('<script>alert(1)</script>')), m = (await jefe.pedir('GET', '/api/equipo/mensajes?con=todos')).j.mensajes.at(-1);
+  assert.equal(m.archivo.id, p); assert.equal(m.archivo.tipo, null, 'no es una foto aunque lo diga el nombre');
 });
 test('equipo: foto de perfil pequeña, solo JPEG y solo visible para el equipo', async () => {
   const F = (n, foto) => n.pedir('POST', '/api/equipo/foto', { foto }), jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(900)]).toString('base64');
   assert.equal((await F(ana, jpg)).status, 200); assert.equal((await F(ana, Buffer.from('<svg onload=alert(1)>'.repeat(9)).toString('base64'))).status, 400); assert.equal((await F(navegador(), jpg)).status, 401);
-  const g = (await jefe.pedir('GET', '/api/equipo/buzon')).j.gente, id = Object.keys(g).find((k) => g[k].foto); const v = await fetch(base + '/api/equipo/foto?id=' + id, { headers: { cookie: jefe.cookie } });
-  assert.equal(v.headers.get('content-type'), 'image/jpeg'); assert.equal(Buffer.from(await v.arrayBuffer()).toString('base64'), jpg); assert.equal((await fetch(base + '/api/equipo/foto?id=' + id)).status, 401);
+  const g = (await jefe.pedir('GET', '/api/equipo/buzon')).j.gente, id = Object.keys(g).find((k) => g[k].foto); assert.equal((await ana.pedir('GET', '/api/equipo/foto?id=' + id)).b.toString('base64'), jpg);
+});
+test('sobre: Cloudflare solo ve bytes cerrados, y lo abierto, repetido o cambiado se rechaza', async () => {
+  const visto = [], real = globalThis.fetch; globalThis.fetch = async (u, o) => { const r = await real(u, o), c = Buffer.from(await r.clone().arrayBuffer()); visto.push(String(u), Buffer.from(o.body || '').toString('latin1'), c.toString('latin1')); return r; };
+  try { await jefe.pedir('POST', '/api/equipo/mensaje', { con: 'todos', texto: 'ORO-EN-LA-CAJA' }); await ana.pedir('GET', '/api/equipo/mensajes?con=todos'); } finally { globalThis.fetch = real; }
+  assert.ok(visto.length >= 6); for (const v of visto) for (const t of ['ORO-EN', 'mensaje', 'todos', 'Jaime']) assert.ok(!v.includes(t), t);
+  for (const [m, u] of [['GET', 'buzon'], ['GET', 'mensajes?con=todos'], ['POST', 'mensaje'], ['GET', 'foto?id=jefe'], ['GET', 'archivo?id=x&n=0'], ['POST', 'archivo/iniciar']]) assert.equal((await jefe.pedir(m, '/api/equipo/' + u, m === 'POST' ? { con: 'todos', texto: 'x' } : undefined, {})).status, 426, u);
+  const env = async (n, s, b) => (await fetch(base + `/api/sobre?c=${jefe.canal.id}&n=${s}`, { method: 'POST', headers: { cookie: n.cookie, 'x-ep3d': '1', 'x-ep3d-csrf': n.csrf, 'content-type': 'application/octet-stream' }, body: b })).status;
+  const s = await jefe.canal.cerrar({ m: 'GET', u: '/api/equipo/buzon' }, Buffer.alloc(0)), malo = Buffer.from(new Uint8Array(s.datos)); malo[3] ^= 1;
+  assert.equal(await env(jefe, s.n, malo), 409, 'cambiado'); assert.equal(await env(ana, s.n, s.datos), 409, 'canal de otra persona'); assert.equal(await env(jefe, s.n + 1, s.datos), 409, 'otro número');
+  assert.equal(await env(jefe, s.n, s.datos), 200); assert.equal(await env(jefe, s.n, s.datos), 409, 'repetido');
+  const p = await cerrado(jefe, 'POST', '/api/sobre/abrir', {}); assert.equal(p.status, 404, 'un sobre no lleva otro sobre');
+  const { huella } = require('../servidor/app/sobre'), id = srv.db.datos.identidad; assert.equal(await Sobre.huella(id.publica), huella(id.publica)); assert.ok(!fs.readFileSync(path.join(dir, 'datos.ep3d')).includes(id.privada));
 });
 test('archivos: solo el dueño los elimina; van al disco USB y vuelven al restaurar', async () => {
   const R = require('../servidor/app/respaldo'), t = fs.mkdtempSync(path.join(os.tmpdir(), 'ep3d-u-')), cfg = R.crearLlave('una frase bien larga');
@@ -122,7 +146,7 @@ test('archivos: solo el dueño los elimina; van al disco USB y vuelven al restau
   const e = copia(); assert.equal(e.equipo, 3); assert.equal(e.sinEspacio, 0); assert.ok(fs.existsSync(eq));
   const c = path.join(t, 'usb', 'copias'); R.restaurar(path.join(c, fs.readdirSync(c)[0]), path.join(t, 'nuevo'), 'una frase bien larga');
   const s2 = crearServidor({ dir: path.join(t, 'nuevo') }); await new Promise((ok) => s2.listen(0, '127.0.0.1', ok));
-  const r = await fetch(`http://127.0.0.1:${s2.address().port}/api/equipo/archivo?id=${id}`, { headers: { cookie: ana.cookie } }); assert.equal(await r.text(), 'solid x'); s2.close();
+  const antes = base; base = `http://127.0.0.1:${s2.address().port}`; const otra = Object.assign(navegador(), { cookie: ana.cookie, csrf: ana.csrf }); assert.equal((await bajar(otra, id)).b.toString(), 'solid x'); base = antes; s2.close();
   assert.equal((await ana.pedir('POST', '/api/equipo/archivo/borrar', { id })).status, 403); assert.equal((await jefe.pedir('POST', '/api/equipo/archivo/borrar', { id })).status, 200);
   assert.equal((await bajar(ana, id)).status, 404); assert.equal((await ana.pedir('GET', '/api/equipo/mensajes?con=todos')).j.mensajes.at(-1).archivo.borrado, true);
   copia(); assert.ok(!fs.existsSync(eq), 'también se borra del disco'); fs.rmSync(t, { recursive: true, force: true });
@@ -131,7 +155,7 @@ test('mensajes: cifrados en disco, y se nota si alguien los toca', () => {
   const f = path.join(dir, 'mensajes.ep3d'), crudo = fs.readFileSync(f, 'utf8'), k = srv.db.claves.datos;
   for (const t of ['PETG', 'Beto', 'todos']) assert.ok(!crudo.includes(t) && !Buffer.from(crudo, 'base64').toString('latin1').includes(t));
   const l = crudo.trim().split('\n'), en = (lineas) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ep3d-m-')); fs.mkdirSync(d + '/copias'); fs.writeFileSync(d + '/mensajes.ep3d', lineas.join('\n') + '\n'); const m = new Mensajes(d, k); fs.rmSync(d, { recursive: true }); return m; };
-  assert.ok(en(l).integro); assert.equal(en(l).lista.length, 6);
+  assert.ok(en(l).integro); assert.equal(en(l).lista.length, 7);
   assert.ok(!en([l[0], ...l.slice(2)]).integro, 'quitar uno'); assert.ok(!en([l[1], l[0], ...l.slice(2)]).integro, 'cambiar el orden');
 });
 test('equipo: al quitarlo pierde el acceso al instante y todo queda registrado', async () => {

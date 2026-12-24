@@ -76,12 +76,14 @@ async function main() {
     db.guardar();
     db.auditar({ evento: 'dos_pasos_quitado_en_la_pi', usuario: u.id });
     console.log('Listo. Vuelve a activarla desde "Mi cuenta" con tu celular nuevo.');
+  } else if (orden === 'codigo') {
+    console.log(db.datos.identidad ? require('./sobre').huella(db.datos.identidad.publica) : 'Todavía no existe: abre el panel una vez.');
   } else if (orden === 'verificar') {
     const r = db.verificarAuditoria();
     console.log(r.ok ? `Registro íntegro: ${r.lineas} eventos, ninguno alterado.` : `ALERTA: el registro fue alterado en la línea ${r.rota}.`);
     process.exit(r.ok ? 0 : 2);
   } else {
-    console.log('Órdenes: crear-admin | clave-admin | quitar-dos-pasos | verificar');
+    console.log('Órdenes: crear-admin | clave-admin | quitar-dos-pasos | verificar | codigo');
     process.exit(2);
   }
 }

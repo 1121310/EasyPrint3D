@@ -44,6 +44,10 @@
     if (err.datos && err.datos.necesitaDosPasos) { location.replace('../mi-cuenta.html#seguridad'); return; }
     if (err.status === 403 && !(err.datos && err.datos.sinPermiso)) { location.replace('../mi-cuenta.html'); return; }
     aviso(err.message, 'error');
+    if (err.datos && err.datos.huellaNueva) {
+      var si = el('button', { type: 'button', 'class': 'boton' }, 'Coincide, confiar');
+      si.addEventListener('click', function () { A.confiar(err.datos.huellaNueva); location.reload(); }); $('aviso').appendChild(document.createTextNode(' ')); $('aviso').appendChild(si);
+    }
   }
 
   // ---------- Estado del taller, como los mensajes de arranque de Linux ----------
@@ -382,10 +386,10 @@
     }).catch(function (err) { if (err.status !== 404) return fallo(err); $('tab-mensajes').hidden = true; });
   }
   // Foto de la persona o sus iniciales, siempre del mismo color
-  var miId = '', gente = {}, TONOS = ['#FFC21A', '#62E08C', '#7FB8FF', '#FF9E80', '#D7A6FF', '#7FE3E0'];
+  var miId = '', gente = {}, caras = {}, TONOS = ['#FFC21A', '#62E08C', '#7FB8FF', '#FF9E80', '#D7A6FF', '#7FE3E0'];
   function cara(id, nombre) {
     var c = el('span', { 'class': 'cara', 'aria-hidden': 'true' }), p = nombre.split(' '), t = 0, i;
-    if (gente[id] && gente[id].foto) { c.appendChild(el('img', { src: '../api/equipo/foto?id=' + encodeURIComponent(id) + '&v=' + gente[id].foto, alt: '' })); return c; }
+    if (gente[id] && gente[id].foto) { var im = el('img', { alt: '' }), v = id + gente[id].foto; c.appendChild(im); (caras[v] = caras[v] || A.get('equipo/foto?id=' + encodeURIComponent(id)).then(function (b) { return URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); })).then(function (u) { im.src = u; }, function () { delete caras[v]; }); return c; }
     for (i = 0; i < nombre.length; i++) t = (t * 31 + nombre.charCodeAt(i)) % 997;
     c.style.background = TONOS[t % TONOS.length]; c.textContent = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); return c;
   }
@@ -437,21 +441,37 @@
 
   // Fotos y archivos
   var espacio = { max: 500 * 1048576, parte: 4 * 1048576 }, porEnviar = [], piezas = {}, cancelado = false;
-  function urlDe(a, ver) { return '../api/equipo/archivo?id=' + encodeURIComponent(a.id) + (ver ? '&ver=1' : ''); }
+  // Llega por partes cerradas y se abre aquí, en el navegador
+  function bajar(a, tipo, avance) {
+    var total = Math.ceil(a.tam / espacio.parte), trozos = [];
+    return (function sigue(n, intento) {
+      return A.get('equipo/archivo?id=' + encodeURIComponent(a.id) + '&n=' + n).then(function (b) {
+        trozos.push(new Blob([b])); uso = Date.now(); if (avance) avance((n + 1) / total);
+        return n + 1 < total ? sigue(n + 1, 0) : URL.createObjectURL(new Blob(trozos, { type: tipo || 'application/octet-stream' }));
+      }, function (e) { if (intento < 3 && (e.sinServidor || e.status === 429)) return new Promise(function (ok) { setTimeout(ok, 1500 * (intento + 1)); }).then(function () { return sigue(n, intento + 1); }); throw e; });
+    })(0, 0);
+  }
+  function guardarComo(url, nombre) { var l = el('a', { href: url, download: nombre }); document.body.appendChild(l); l.click(); l.remove(); }
+  var asomo = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { asomo.unobserve(e.target); e.target.dispatchEvent(new Event('asomo')); } }); }, { rootMargin: '300px' });
   function pieza(x) {
     var a = x.archivo;
     if (a.borrado) return el('p', { 'class': 'pieza__fuera' }, a.nombre + ' (eliminado)');
     if (piezas[a.id]) return piezas[a.id]; // se reutiliza: así una foto no se descarga otra vez con cada mensaje nuevo
     var c = piezas[a.id] = el('div', { 'class': 'pieza' }), foto = a.tipo && a.tam < 15e6;
     if (foto) {
-      var ver = el('button', { type: 'button', 'class': 'pieza__foto', 'aria-label': 'Ver ' + a.nombre }), im = el('img', { src: urlDe(a, true), alt: a.nombre, loading: 'lazy' });
+      var ver = el('button', { type: 'button', 'class': 'pieza__foto', 'aria-label': 'Ver ' + a.nombre }), im = el('img', { alt: '' });
+      ver.addEventListener('asomo', function () { bajar(a, a.tipo).then(function (u) { im.src = u; im.alt = a.nombre; }, function () { im.alt = 'No se pudo abrir'; }); }); asomo.observe(ver);
       im.addEventListener('load', function () { var h = $('hilo-mensajes'); if (h.scrollHeight - h.scrollTop - h.clientHeight < im.offsetHeight + 90) h.scrollTop = h.scrollHeight; });
-      ver.addEventListener('click', function () { $('visor-foto').src = im.src; $('visor-foto').alt = a.nombre; $('visor-bajar').href = urlDe(a); $('visor-bajar').setAttribute('download', a.nombre); $('visor').showModal(); });
+      ver.addEventListener('click', function () { if (!im.src) return; $('visor-foto').src = im.src; $('visor-foto').alt = a.nombre; $('visor-bajar').href = im.src; $('visor-bajar').setAttribute('download', a.nombre); $('visor').showModal(); });
       ver.appendChild(im); c.appendChild(ver);
     } else {
-      var en = el('a', { href: urlDe(a), download: a.nombre, 'class': 'pieza__archivo' }), n = el('span');
+      var en = el('button', { type: 'button', 'class': 'pieza__archivo' }), n = el('span'), pesa = el('small', null, peso(a.tam));
+      en.addEventListener('click', function () {
+        en.disabled = true;
+        bajar(a, '', function (p) { pesa.textContent = Math.round(p * 100) + ' %'; }).then(function (u) { guardarComo(u, a.nombre); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }, fallo).then(function () { en.disabled = false; pesa.textContent = peso(a.tam); });
+      });
       en.appendChild(el('b', { 'aria-hidden': 'true' }, ((a.nombre.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1] || 'doc').toUpperCase()));
-      n.appendChild(el('strong', null, a.nombre)); n.appendChild(el('small', null, peso(a.tam))); en.appendChild(n); c.appendChild(en);
+      n.appendChild(el('strong', null, a.nombre)); n.appendChild(pesa); en.appendChild(n); c.appendChild(en);
     }
     if (dueno()) {
       var q = el('button', { type: 'button', 'class': 'pieza__quitar' }, 'Eliminar');
@@ -463,6 +483,7 @@
     }
     return c;
   }
+  $('ver-codigo').addEventListener('click', function () { this.textContent = this.textContent === 'Código de seguridad' && A.codigo() ? A.codigo() : 'Código de seguridad'; });
   $('visor-cerrar').addEventListener('click', function () { $('visor').close(); });
   $('visor').addEventListener('click', function (e) { if (e.target === this) this.close(); });
 

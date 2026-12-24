@@ -4,6 +4,7 @@
 #   sudo bash servidor/admin.sh crear-admin        crea tu cuenta de administrador
 #   sudo bash servidor/admin.sh clave-admin        cambia la contraseña del administrador
 #   sudo bash servidor/admin.sh quitar-dos-pasos   si perdiste el celular de la verificación
+#   sudo bash servidor/admin.sh codigo             código de seguridad, para compararlo con el del panel
 #   sudo bash servidor/admin.sh verificar          revisa que nadie haya alterado el registro
 #
 # Detiene el servicio un momento (para no escribir la base de datos dos veces a la vez) y lo vuelve a encender.
