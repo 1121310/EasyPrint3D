@@ -433,7 +433,7 @@ function crearServidor(opciones = {}) {
     if (!(await comprobarClaveDe(ses.u, cuerpo.clave))) falla(401, 'La contraseña no es correcta.', { campo: 'clave' });
     if (ses.u.rol === 'admin') falla(403, 'La cuenta de administrador no se borra desde la página.');
     if (ses.u.rol === 'equipo') falla(403, 'Primero pide que te quiten del equipo.');
-    for (const p of Object.values(D.pedidos)) if (p.usuario === ses.u.id) { pagos.olvidar(p); cotizaciones.olvidar(p); p.usuario = null; } // el pedido se conserva para la contabilidad, sin datos tuyos
+    for (const p of Object.values(D.pedidos)) if (p.usuario === ses.u.id) { pagos.olvidar(p); cotizaciones.olvidar(p); p.usuario = null; if (/@easyprint\.test$/.test(ses.u.correo)) p.prueba = true; } // el pedido se conserva para la contabilidad, sin datos tuyos
     cerrarSesionesDe(ses.u.id);
     D.avisos = D.avisos.filter((a) => a.usuario !== ses.u.id);
     delete D.usuarios[ses.u.id];
