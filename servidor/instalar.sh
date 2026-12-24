@@ -73,6 +73,7 @@ ufw --force reset >/dev/null
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
 ufw limit from "$RED_LOCAL" to any port 22 proto tcp comment 'SSH solo desde la casa' >/dev/null
+ufw allow from "$RED_LOCAL" to any port 5353 proto udp comment 'Nombre easyprint.local (solo casa)' >/dev/null
 if (( COMPARTIR )); then
   ufw allow from "$RED_LOCAL" to any port 445 proto tcp comment 'Carpeta adjuntos (solo casa)' >/dev/null
 fi
@@ -105,7 +106,9 @@ else
 fi
 
 paso "5/9 Apagando lo que no se usa y ajustando el kernel"
-for s in bluetooth hciuart triggerhappy cups avahi-daemon ModemManager; do
+systemctl enable --now avahi-daemon >/dev/null 2>&1 || true
+# avahi se deja encendido: es el que hace funcionar el nombre easyprint.local en la red de la casa
+for s in bluetooth hciuart triggerhappy cups ModemManager; do
   systemctl disable --now "$s" >/dev/null 2>&1 || true
 done
 CONFIG_TXT=/boot/firmware/config.txt; [[ -f $CONFIG_TXT ]] || CONFIG_TXT=/boot/config.txt
