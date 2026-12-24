@@ -32,6 +32,7 @@
   var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', timeZone: TZ });
   var fechaDia = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
   var hora = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: TZ });
+  var fechaMini = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: TZ });
   var claveDia = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
   var pedidos = [], vista = 'hacer', yo = null, pendiente = null, conocidos = null, estrenar = true, movido = '', nEliminados = 0;
 
@@ -363,7 +364,8 @@
   var atrasado = 0, canal = 'todos', hilo = [], hayMas = false, canales = [];
   function cargarBuzon() {
     return A.get('equipo/buzon').then(function (r) {
-      canales = r.conversaciones; miId = r.yo || ''; gente = r.gente || {};
+      // La conversación con el mensaje más nuevo va de primera. Se usa el número de llegada: no falla aunque el reloj cambie
+      canales = r.conversaciones.sort(function (a, b) { return (b.ultimo ? b.ultimo.n : 0) - (a.ultimo ? a.ultimo.n : 0); }); miId = r.yo || ''; gente = r.gente || {};
       var c0 = $('mi-cara'); c0.textContent = ''; c0.appendChild(cara(miId, yo.nombre)); $('mi-nombre').textContent = yo.nombre.split(' ')[0];
       if (r.archivos) { espacio = r.archivos; $('charla-espacio').textContent = dueno() ? 'Archivos: ' + peso(espacio.usado) + ' de ' + peso(espacio.usado + espacio.cupo) : ''; }
       var nuevos = canales.reduce(function (s, c) { return s + c.nuevos; }, 0);
@@ -375,6 +377,7 @@
         b.appendChild(c.id === 'todos' ? el('span', { 'class': 'cara cara--todos', 'aria-hidden': 'true' }, String(Object.keys(gente).length)) : cara(c.cara || c.id, c.nombre));
         b.appendChild(el('strong', null, c.nombre + (c.salio ? ' (ya no está)' : '')));
         b.appendChild(el('span', null, c.ultimo ? c.ultimo.nombre.split(' ')[0] + ': ' + c.ultimo.texto : 'Sin mensajes'));
+        if (c.ultimo) { var cu = new Date(c.ultimo.fecha), dd = dias(c.ultimo.fecha); b.appendChild(el('time', null, dd === 0 ? hora.format(cu) : dd === 1 ? 'Ayer' : fechaMini.format(cu))); }
         if (c.nuevos) b.appendChild(el('em', null, String(c.nuevos)));
         b.addEventListener('click', function () { canal = c.id; hilo = []; $('mensaje-error').textContent = ''; abrirMensajes(); });
         li.appendChild(b); ul.appendChild(li);
@@ -401,7 +404,7 @@
     caja.textContent = '';
     if (hayMas) { var m = el('button', { type: 'button', 'class': 'enlace-boton charla__mas' }, 'Ver anteriores'); m.addEventListener('click', function () { traer(hilo[0].n); }); caja.appendChild(m); }
     if (!hilo.length) caja.appendChild(el('p', { 'class': 'charla__nada' }, 'Sin mensajes'));
-    hilo.forEach(function (x) {
+    hilo.sort(function (a, b) { return a.n - b.n; }).forEach(function (x) {
       var f = new Date(x.fecha), k = claveDia.format(f), seguido;
       if (k !== dia) { dia = k; antes = null; caja.appendChild(el('p', { 'class': 'charla__dia' }, dias(x.fecha) === 0 ? 'Hoy' : dias(x.fecha) === 1 ? 'Ayer' : fechaDia.format(f))); }
       seguido = !!antes && antes.de === x.de && f - new Date(antes.fecha) < 5 * 60000; antes = x;
