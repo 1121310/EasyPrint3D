@@ -64,7 +64,7 @@ async function crear(db) {
   };
   const casa = [{ id: 'prueba', nombre: 'Casa', departamento: 'Bogotá D.C.', ciudad: 'Bogotá', direccion: 'Calle de prueba # 1-23', indicaciones: '', favorita: true }];
   const c1 = cuenta('cliente1', 'Laura Prueba', { telefono: '3000000000', direcciones: casa }), c2 = cuenta('cliente2', 'Marcos Prueba', { telefono: '3000000000' });
-  const equipo = { rol: 'equipo', equipoDesde: hace(5), leidos: { todos: new Mensajes(db.dir, db.claves.datos).lista.length } };
+  const equipo = { rol: 'equipo', sinDosPasos: true, equipoDesde: hace(5), leidos: { todos: new Mensajes(db.dir, db.claves.datos).lista.length } };
   cuenta('trabajador1', 'Ana Prueba', { ...equipo, permisos: ['pedidos', 'pagos'], cargo: 'Administrador' }); cuenta('trabajador2', 'Beto Prueba', { ...equipo, permisos: [], cargo: 'Despachos' });
 
   const conArchivo = cotizacion('Laura Prueba', 'cliente1', 'Medidas: 20 × 20 × 20 mm\nMaterial: PLA / Negro\nCantidad: 1'), b = cubo(), s = archivos.iniciar({ usuario: c1.id, canal: null, nombre: 'cubo-de-prueba.stl', tam: b.length });

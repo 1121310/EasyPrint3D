@@ -30,6 +30,8 @@ const MAX_DIRECCIONES = 6;
 // Lo que el dueño puede permitirle a cada trabajador. Lo que no está aquí (equipo, permisos, límites) es solo del dueño.
 const PERMISOS = ['pedidos', 'pagos', 'cobro', 'eliminar', 'clientes', 'claves', 'visitas', 'actividad', 'servidor'];
 const MAX_EQUIPO = 20;
+// El dueño puede dejar que un trabajador entre solo con su contraseña. Lo que mueve plata o abre cuentas ajenas igual pide los dos pasos.
+const CON_DOS_PASOS = ['cobro', 'claves'];
 // Lo que el administrador puede cambiar desde el panel: [valor inicial, mínimo, máximo].
 // Los topes evitan que un descuido deje la puerta abierta (o cerrada para todos).
 const AJUSTES = { intentos: [6, 3, 15], minutos: [15, 5, 120], avisarDesde: [3, 2, 15] };
@@ -196,7 +198,7 @@ function crearServidor(opciones = {}) {
   }
 
   const publico = (u) => ({ nombre: u.nombre, correo: u.correo, rol: u.rol, dosPasos: !!(u.totp && u.totp.activo),
-    telefono: u.telefono || '', direcciones: direccionesDe(u), creado: u.creado, alerta: u.alerta || null, permisos: u.rol === 'admin' ? PERMISOS : u.rol === 'equipo' ? u.permisos || [] : undefined });
+    telefono: u.telefono || '', direcciones: direccionesDe(u), creado: u.creado, alerta: u.alerta || null, sinDosPasos: u.rol === 'equipo' && u.sinDosPasos === true, permisos: u.rol === 'admin' ? PERMISOS : u.rol === 'equipo' ? u.permisos || [] : undefined });
 
   function vistaPedido(p, completo) {
     const v = { codigo: p.codigo, estado: p.estado, historial: p.historial, guia: p.guia || '',
@@ -652,7 +654,7 @@ function crearServidor(opciones = {}) {
   ruta('GET', '/api/admin/equipo', { admin: true }, ({ ses }) => ({
     permisos: PERMISOS, dueno: { id: ses.u.id, nombre: ses.u.nombre, correo: ses.u.correo, cargo: cargoDe(ses.u) },
     equipo: equipo().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((u) => ({ id: u.id, nombre: u.nombre, correo: u.correo, cargo: cargoDe(u), permisos: u.permisos || [],
-      dosPasos: !!(u.totp && u.totp.activo), bloqueado: !!u.bloqueado, ultimoAcceso: u.ultimoAcceso || null, desde: u.equipoDesde,
+      dosPasos: !!(u.totp && u.totp.activo), sinDosPasos: u.sinDosPasos === true, bloqueado: !!u.bloqueado, ultimoAcceso: u.ultimoAcceso || null, desde: u.equipoDesde,
       conectado: Object.values(D.sesiones).some((s) => s.usuario === u.id && Date.now() - s.vista < 2 * MIN) }))
   }));
 
@@ -669,9 +671,10 @@ function crearServidor(opciones = {}) {
     const antes = nuevo ? null : u.permisos || [];
     Object.assign(u, { rol: 'equipo', permisos });
     if (cargo !== null) u.cargo = cargo;
+    if (cuerpo.sinDosPasos === true) u.sinDosPasos = true; else delete u.sinDosPasos;
     if (nuevo) { u.equipoDesde = new Date().toISOString(); u.leidos = { todos: mensajes.lista.length }; }
     db.guardar();
-    db.auditar({ evento: nuevo ? 'equipo_agregado' : 'equipo_permisos', usuario: ses.u.id, objetivo: u.id, antes, ahora: permisos, ip: ipCorta(req.ip) });
+    db.auditar({ evento: nuevo ? 'equipo_agregado' : 'equipo_permisos', usuario: ses.u.id, objetivo: u.id, antes, ahora: permisos, sinDosPasos: u.sinDosPasos === true, ip: ipCorta(req.ip) });
     return { ok: true, nuevo };
   });
 
@@ -689,7 +692,7 @@ function crearServidor(opciones = {}) {
     const u = D.usuarios[texto(cuerpo.id, 40)];
     if (!u || u.rol !== 'equipo') falla(404, 'Esa persona ya no está en el equipo.');
     u.rol = 'cliente';
-    delete u.permisos; delete u.cargo; delete u.foto; delete u.equipoDesde; delete u.leidos;
+    delete u.permisos; delete u.sinDosPasos; delete u.cargo; delete u.foto; delete u.equipoDesde; delete u.leidos;
     cerrarSesionesDe(u.id); // pierde el acceso en este mismo instante
     db.guardar();
     db.auditar({ evento: 'equipo_quitado', usuario: ses.u.id, objetivo: u.id, ip: ipCorta(req.ip) });
@@ -950,7 +953,9 @@ function crearServidor(opciones = {}) {
     if (ses && !r.sinFicha && metodo === 'POST') fichaValida(req, ses);
     if (r.admin || r.personal) {
       if (r.admin ? ses.u.rol !== 'admin' : !esPersonal(ses.u)) falla(403, 'No tienes permiso.');
-      if (!(ses.u.totp && ses.u.totp.activo)) falla(403, 'Activa la verificación en dos pasos para usar el panel.', { necesitaDosPasos: true });
+      const pasos = !!(ses.u.totp && ses.u.totp.activo), libre = ses.u.rol === 'equipo' && ses.u.sinDosPasos === true;
+      if (!pasos && libre && CON_DOS_PASOS.includes(r.personal) && puede(ses.u, r.personal)) falla(403, 'Para esto sí necesitas la verificación en dos pasos. Actívala en Mi cuenta, Seguridad.', { sinPermiso: true });
+      if (!pasos && !libre) falla(403, 'Activa la verificación en dos pasos para usar el panel.', { necesitaDosPasos: true });
       if (typeof r.personal === 'string' && !puede(ses.u, r.personal)) falla(403, 'No tienes permiso para esto. Pídeselo al dueño.', { sinPermiso: true });
     }
     return r.fn(p);

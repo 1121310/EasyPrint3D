@@ -638,6 +638,7 @@
     $('equipo-form-titulo').textContent = p ? 'Permisos de ' + p.nombre : 'Dar acceso a alguien';
     $('equipo-correo').value = p ? p.correo : ''; $('equipo-correo').readOnly = !!p;
     $('equipo-guardar').textContent = p ? 'Guardar permisos' : 'Dar acceso'; $('equipo-cancelar').hidden = !p; $('equipo-campo-cargo').hidden = !!p; // el de quien ya está se cambia en su tarjeta
+    $('equipo-sin-pasos').checked = !!(p && p.sinDosPasos);
     if (p) Array.prototype.forEach.call($('equipo-permisos').querySelectorAll('input'), function (i) { i.checked = p.permisos.indexOf(i.value) >= 0; });
   }
   // El cargo se guarda solo al salir del campo o con Enter
@@ -659,8 +660,9 @@
       r.equipo.forEach(function (p) {
         var li = el('li', { 'class': 'grupo' }), h = el('h2', null, p.nombre), acc = el('div', { 'class': 'botones' });
         li.appendChild(h); li.appendChild(el('p', { 'class': 'grupo__ayuda' }, p.correo));
-        li.appendChild(el('p', { 'class': 'equipo__estado', 'data-ok': String(p.dosPasos && !p.bloqueado) }, p.bloqueado ? 'Bloqueada. No puede entrar' : !p.dosPasos ? 'Falta activar la verificación en dos pasos' : p.conectado ? 'En línea' : (p.ultimoAcceso ? 'Entró ' + hace(p.ultimoAcceso) : 'No ha entrado')));
+        li.appendChild(el('p', { 'class': 'equipo__estado', 'data-ok': String(p.dosPasos && !p.bloqueado) }, p.bloqueado ? 'Bloqueada. No puede entrar' : !p.dosPasos && !p.sinDosPasos ? 'Falta activar la verificación en dos pasos' : p.conectado ? 'En línea' : (p.ultimoAcceso ? 'Entró ' + hace(p.ultimoAcceso) : 'No ha entrado')));
         li.appendChild(el('p', null, p.permisos.map(function (k) { return TEXTOS[k]; }).join(', ') || 'Solo mensajes'));
+        if (p.sinDosPasos && !p.dosPasos) li.appendChild(el('p', { 'class': 'equipo__sin' }, 'Entra solo con la contraseña'));
         li.appendChild(campoCargo(p));
         [['Cambiar permisos', function () { formEquipo(p); $('form-equipo').scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' }); $('equipo-clave').focus({ preventScroll: true }); }],
           ['Escribirle', function () { canal = p.id; $('charla').setAttribute('data-vista', 'hilo'); pestana('mensajes'); }],
@@ -675,11 +677,11 @@
   $('equipo-cancelar').addEventListener('click', function () { formEquipo(null); });
   $('form-equipo').addEventListener('submit', function (e) {
     e.preventDefault();
-    var b = $('equipo-guardar'), permisos = Array.prototype.filter.call($('equipo-permisos').querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+    var b = $('equipo-guardar'), permisos = Array.prototype.filter.call($('equipo-permisos').querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; }), sin = $('equipo-sin-pasos').checked;
     b.disabled = true; $('equipo-mensaje').textContent = '';
-    A.post('admin/equipo/guardar', { correo: $('equipo-correo').value, permisos: permisos, clave: $('equipo-clave').value, cargo: $('equipo-campo-cargo').hidden ? undefined : $('equipo-cargo').value }).then(function (r) {
+    A.post('admin/equipo/guardar', { correo: $('equipo-correo').value, permisos: permisos, sinDosPasos: $('equipo-sin-pasos').checked, clave: $('equipo-clave').value, cargo: $('equipo-campo-cargo').hidden ? undefined : $('equipo-cargo').value }).then(function (r) {
       formEquipo(null);
-      aviso(r.nuevo ? 'Listo. Falta que active la verificación en dos pasos en su cuenta.' : 'Permisos guardados.');
+      aviso(r.nuevo && !sin ? 'Listo. Falta que active la verificación en dos pasos en su cuenta.' : 'Permisos guardados.');
       scrollTo(0, 0);
       return cargarEquipo();
     }).catch(function (err) { if (err.datos && err.datos.sinSesion) return fallo(err); $('equipo-mensaje').textContent = err.message; $('equipo-clave').value = ''; }).then(function () { b.disabled = false; });
@@ -829,7 +831,7 @@
     if (!r.sesion) { A.pedirSesion('admin/panel.html'); return; }
     yo = r.usuario;
     if (yo.rol !== 'admin' && yo.rol !== 'equipo') { location.replace('../mi-cuenta.html'); return; }
-    if (!yo.dosPasos) { location.replace('../mi-cuenta.html#seguridad'); return; }
+    if (!yo.dosPasos && !yo.sinDosPasos) { location.replace('../mi-cuenta.html#seguridad'); return; }
     var h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: TZ }).format(new Date()));
     $('saludo').textContent = (h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') + ', ' + yo.nombre.split(' ')[0];
     tabs.forEach(function (t) { $('tab-' + t).hidden = !permitida(t); });
