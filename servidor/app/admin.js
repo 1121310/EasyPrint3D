@@ -4,6 +4,8 @@
 //   crear-admin            crea (o convierte) una cuenta de administrador
 //   clave-admin            cambia la contraseña de un administrador
 //   quitar-dos-pasos       quita la verificación en dos pasos (si perdiste el celular)
+//   pruebas                crea cuentas y pedidos inventados, o los deja como nuevos (ver pruebas.js)
+//   borrar-pruebas         los quita todos
 //   verificar              revisa que el registro de auditoría no haya sido alterado
 'use strict';
 const readline = require('node:readline');
@@ -76,6 +78,28 @@ async function main() {
     db.guardar();
     db.auditar({ evento: 'dos_pasos_quitado_en_la_pi', usuario: u.id });
     console.log('Listo. Vuelve a activarla desde "Mi cuenta" con tu celular nuevo.');
+  } else if (orden === 'pruebas') {
+    const clave = await require('./pruebas').crear(db);
+    db.auditar({ evento: 'pruebas_creadas', usuario: null });
+    console.log(`
+Listo. Contraseña de todas las cuentas de prueba:  ${clave}
+
+  cliente1@easyprint.test      cliente con tres pedidos
+  cliente2@easyprint.test      cliente que dice que ya pagó
+  trabajador1@easyprint.test   trabajador, ve pedidos y pagos
+  trabajador2@easyprint.test   trabajador, solo mensajes
+
+Para dejarlas como nuevas, corre este mismo comando. Antes de abrir al público: borrar-pruebas`);
+  } else if (orden === 'borrar-pruebas') {
+    const T = require('./pruebas'), h = T.buscar(db);
+    if (!h.ids.size && !h.pedidos.length) { console.log('No hay nada de prueba.'); return; }
+    console.log(`Se van a borrar ${h.ids.size} cuentas @easyprint.test y ${h.pedidos.length} pedidos, con sus archivos y mensajes:`);
+    for (const p of h.pedidos) console.log('  ' + p.codigo + '  ' + (p.resumen || ''));
+    if ((await preguntar('Escribe SI para borrarlos: ')).trim() !== 'SI') { console.log('No se borró nada.'); return; }
+    const r = T.borrar(db);
+    db.auditar({ evento: 'pruebas_borradas', usuario: null });
+    console.log(`Borrado: ${r.cuentas} cuentas, ${r.pedidos} pedidos y ${r.mensajes} mensajes. Lo demás sigue igual.`);
+    if (r.qr) console.log('OJO: el QR de Bre-B lo cargó una cuenta de prueba. Entra a Pagos y pon el tuyo.');
   } else if (orden === 'codigo') {
     console.log(db.datos.identidad ? require('./sobre').huella(db.datos.identidad.publica) : 'Todavía no existe: abre el panel una vez.');
   } else if (orden === 'verificar') {
@@ -83,7 +107,7 @@ async function main() {
     console.log(r.ok ? `Registro íntegro: ${r.lineas} eventos, ninguno alterado.` : `ALERTA: el registro fue alterado en la línea ${r.rota}.`);
     process.exit(r.ok ? 0 : 2);
   } else {
-    console.log('Órdenes: crear-admin | clave-admin | quitar-dos-pasos | verificar | codigo');
+    console.log('Órdenes: crear-admin | clave-admin | quitar-dos-pasos | verificar | codigo | pruebas | borrar-pruebas');
     process.exit(2);
   }
 }

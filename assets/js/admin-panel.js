@@ -28,7 +28,7 @@
     dos_pasos_quitado_en_la_pi: 'quitó la verificación en dos pasos (desde la Raspberry)',
     admin_pedido_eliminado: 'eliminó el pedido', admin_pedido_restaurado: 'restauró el pedido', admin_ajustes: 'cambió los intentos de contraseña', aviso_intentos: 'recibió un aviso por contraseñas erradas',
     equipo_archivo_borrado: 'eliminó del chat un archivo que envió', equipo_agregado: 'sumó al equipo a', equipo_permisos: 'cambió los permisos de', equipo_quitado: 'quitó del equipo a', equipo_cargo: 'cambió el cargo de',
-    admin_cotizacion: 'envió el precio del pedido', pago_avisado: 'dice que pagó el pedido', admin_pago_recibido: 'confirmó el pago del pedido', admin_pago_no_llego: 'avisó que no ha llegado el pago del pedido', cobro_cambiado: 'cambió el QR y la llave de Bre-B', cotizacion: 'envió la cotización' };
+    admin_cotizacion: 'envió el precio del pedido', pago_avisado: 'dice que pagó el pedido', admin_pago_recibido: 'confirmó el pago del pedido', admin_pago_no_llego: 'avisó que no ha llegado el pago del pedido', cobro_cambiado: 'cambió el QR y la llave de Bre-B', cotizacion: 'envió la cotización', pruebas_creadas: 'creó las cuentas de prueba (desde la Raspberry)', pruebas_borradas: 'borró las cuentas de prueba (desde la Raspberry)' };
   var TZ = 'America/Bogota';
   var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', timeZone: TZ });
   var fechaDia = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });

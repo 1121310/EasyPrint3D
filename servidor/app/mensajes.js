@@ -42,6 +42,15 @@ class Mensajes {
     return m;
   }
 
+  // Vuelve a encadenar solo estos mensajes. Lo usa únicamente la limpieza de pruebas, desde la Raspberry (pruebas.js)
+  rehacer(lista) {
+    let sello = '0'.repeat(64), t = '';
+    const nueva = lista.map((m, i) => ({ ...m, n: i + 1 }));
+    for (const m of nueva) { const l = cifrar(JSON.stringify(m), this.clave, `easyprint3d:mensaje:${m.n}:${sello}`).toString('base64'); sello = sha256(l); t += l + '\n'; }
+    fs.writeFileSync(this.archivo + '.tmp', t, { mode: 0o600 }); fs.renameSync(this.archivo + '.tmp', this.archivo); fs.rmSync(this.copia, { force: true });
+    this.lista = nueva; this.sello = sello;
+  }
+
   // Los más nuevos del canal, de 60 en 60 hacia atrás
   leer(canal, antes = Infinity, max = 60) {
     const r = [];
