@@ -21,7 +21,6 @@ const COOKIE = '__Host-ep3d';
 const MAX_CUERPO = 8 * 1024;
 const MAX_PEDIDOS_CLIENTE = 50;
 const MAX_DIRECCIONES = 6;
-const PORTADAS = ['cerros', 'cocora', 'caribe', 'tatacoa', 'sierra', 'ciudad']; // imágenes de assets/portadas
 
 // Contraseñas que aparecen primero en cualquier filtración (en español e inglés)
 const COMUNES = new Set(`123456789012 contraseña123 contrasena123 password1234 qwertyuiop12 colombia2026
@@ -154,10 +153,9 @@ function crearServidor(opciones = {}) {
     db.guardar();
     return { ok: true, usuario: publico(u) };
   }
-  const portadaDe = (u) => (PORTADAS.includes(u.portada) ? u.portada : PORTADAS[parseInt(C.sha256(u.id).slice(0, 6), 16) % PORTADAS.length]);
 
   const publico = (u) => ({ nombre: u.nombre, correo: u.correo, rol: u.rol, dosPasos: !!(u.totp && u.totp.activo),
-    telefono: u.telefono || '', direcciones: direccionesDe(u), portada: portadaDe(u), creado: u.creado });
+    telefono: u.telefono || '', direcciones: direccionesDe(u), creado: u.creado });
 
   function vistaPedido(p, completo) {
     const v = { codigo: p.codigo, estado: p.estado, historial: p.historial, guia: p.guia || '',
@@ -311,13 +309,6 @@ function crearServidor(opciones = {}) {
 
   ruta('POST', '/api/direcciones/borrar', { sesion: true }, ({ ses, cuerpo }) =>
     ponerDirecciones(ses.u, direccionesDe(ses.u).filter((d) => d.id !== cuerpo.id).map((d) => ({ ...d }))));
-
-  ruta('POST', '/api/portada', { sesion: true }, ({ ses, cuerpo }) => {
-    if (!PORTADAS.includes(cuerpo.portada)) falla(400, 'Esa imagen no existe.');
-    ses.u.portada = cuerpo.portada;
-    db.guardar();
-    return { ok: true, usuario: publico(ses.u) };
-  });
 
   ruta('POST', '/api/clave', { sesion: true }, async ({ req, ses, cuerpo }) => {
     if (!lim.permitir('clave:' + ses.u.id, 5, 15 * MIN)) falla(429, 'Demasiados intentos. Espera 15 minutos.');
