@@ -27,8 +27,8 @@ Luego conecta el túnel de Cloudflare (Zero Trust → Networks → Tunnels) apun
 ## Comandos útiles
 
 ```bash
-sudo -u easyprint /opt/easyprint3d/publicar.sh --estado     # qué versión está publicada
-sudo -u easyprint /opt/easyprint3d/publicar.sh --revertir   # volver a la anterior
+sudo -u ep3d /opt/easyprint3d/publicar.sh --estado     # qué versión está publicada
+sudo -u ep3d /opt/easyprint3d/publicar.sh --revertir   # volver a la anterior
 tail -f /var/log/easyprint3d/publicar.log
 tail -f /var/log/easyprint3d/adjuntos.log
 sudo ufw status verbose

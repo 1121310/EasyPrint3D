@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=easyprint
-Group=easyprint
+User=ep3d
+Group=ep3d
 ExecStart=/opt/easyprint3d/publicar.sh
 Nice=10
 TimeoutStartSec=600

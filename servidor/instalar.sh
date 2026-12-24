@@ -26,6 +26,13 @@ aviso() { printf '\033[1;33m[!] %s\033[0m\n' "$*"; }
 USUARIO="${SUDO_USER:-}"
 [[ -n "$USUARIO" && "$USUARIO" != root ]] || { echo "Ejecútalo con sudo desde tu usuario normal (no como root directo)." >&2; exit 1; }
 HOGAR="$(getent passwd "$USUARIO" | cut -d: -f6)"
+USUARIO_SERVICIO=ep3d
+if [[ "$USUARIO" == "$USUARIO_SERVICIO" ]]; then
+  echo "Tu usuario se llama igual que el usuario interno del servicio ($USUARIO_SERVICIO). Crea otro usuario para iniciar sesión." >&2; exit 1
+fi
+if id "$USUARIO_SERVICIO" >/dev/null 2>&1 && (( $(id -u "$USUARIO_SERVICIO") >= 1000 )); then
+  echo "Ya existe un usuario normal llamado $USUARIO_SERVICIO; el servicio necesita uno sin privilegios con ese nombre." >&2; exit 1
+fi
 
 # Red de la casa (para permitir SSH solo desde ahí)
 RED_LOCAL="$(ip -o -f inet addr show scope global | awk '{print $4; exit}')"
@@ -126,25 +133,34 @@ fs.protected_symlinks = 1
 fs.suid_dumpable = 0
 EOF
 sysctl --system >/dev/null
-# ClamAV necesita memoria: la Pi 3B tiene 1 GB, así que se amplía el intercambio a 2 GB
+# ClamAV necesita memoria: la Pi 3B tiene 1 GB, así que se amplía el intercambio
 if [[ -f /etc/dphys-swapfile ]]; then
+  # Raspberry Pi OS Bookworm o anterior
   sed -i 's/^#\?CONF_SWAPSIZE=.*/CONF_SWAPSIZE=2048/; s/^#\?CONF_MAXSWAP=.*/CONF_MAXSWAP=2048/' /etc/dphys-swapfile
   grep -q '^CONF_MAXSWAP=' /etc/dphys-swapfile || echo 'CONF_MAXSWAP=2048' >> /etc/dphys-swapfile
   dphys-swapfile setup >/dev/null && dphys-swapfile swapon >/dev/null || true
+else
+  # Raspberry Pi OS Trixie o posterior: rpi-swap ya pone zram en memoria; se suma un archivo de respaldo de 1,5 GB
+  ARCHIVO_SWAP=/var/swap-ep3d
+  if [[ ! -f $ARCHIVO_SWAP ]]; then
+    fallocate -l 1536M "$ARCHIVO_SWAP" && chmod 600 "$ARCHIVO_SWAP" && mkswap "$ARCHIVO_SWAP" >/dev/null
+  fi
+  grep -q "^$ARCHIVO_SWAP " /etc/fstab || echo "$ARCHIVO_SWAP none swap sw,pri=-10 0 0" >> /etc/fstab
+  swapon --show=NAME --noheadings | grep -qx "$ARCHIVO_SWAP" || swapon -p -10 "$ARCHIVO_SWAP" || true
 fi
 
 paso "6/9 Usuario sin privilegios y carpetas"
-id easyprint >/dev/null 2>&1 || useradd --system --home-dir /var/lib/easyprint3d --shell /usr/sbin/nologin easyprint
-getent group easyprint-adjuntos >/dev/null || groupadd --system easyprint-adjuntos
-usermod -aG easyprint-adjuntos easyprint
-usermod -aG easyprint-adjuntos "$USUARIO"
-install -d -o easyprint -g easyprint -m 0750 /var/lib/easyprint3d
-install -d -o easyprint -g easyprint -m 0755 /var/www/easyprint3d
-install -d -o easyprint -g easyprint -m 0750 /var/log/easyprint3d
-install -d -o easyprint -g easyprint-adjuntos -m 2750 /srv/adjuntos
-install -d -o easyprint -g easyprint-adjuntos -m 2770 /srv/adjuntos/entrada
-install -d -o easyprint -g easyprint-adjuntos -m 2750 /srv/adjuntos/limpios
-install -d -o easyprint -g easyprint -m 0700 /srv/adjuntos/cuarentena
+id ep3d >/dev/null 2>&1 || useradd --system --home-dir /var/lib/easyprint3d --shell /usr/sbin/nologin ep3d
+getent group ep3d-adjuntos >/dev/null || groupadd --system ep3d-adjuntos
+usermod -aG ep3d-adjuntos ep3d
+usermod -aG ep3d-adjuntos "$USUARIO"
+install -d -o ep3d -g ep3d -m 0750 /var/lib/easyprint3d
+install -d -o ep3d -g ep3d -m 0755 /var/www/easyprint3d
+install -d -o ep3d -g ep3d -m 0750 /var/log/easyprint3d
+install -d -o ep3d -g ep3d-adjuntos -m 2750 /srv/adjuntos
+install -d -o ep3d -g ep3d-adjuntos -m 2770 /srv/adjuntos/entrada
+install -d -o ep3d -g ep3d-adjuntos -m 2750 /srv/adjuntos/limpios
+install -d -o ep3d -g ep3d -m 0700 /srv/adjuntos/cuarentena
 install -d -o root -g root -m 0755 /opt/easyprint3d
 install -o root -g root -m 0755 "$AQUI/publicar.sh" "$AQUI/revisar-adjuntos.sh" /opt/easyprint3d/
 
@@ -175,7 +191,7 @@ for _ in $(seq 1 60); do ls /var/lib/clamav/*.c[lv]d >/dev/null 2>&1 && break; s
 
 paso "9/9 Primera publicación"
 systemctl start easyprint3d-publicar.service || aviso "La primera publicación falló: revisa /var/log/easyprint3d/publicar.log"
-sudo -u easyprint /opt/easyprint3d/publicar.sh --estado || true
+sudo -u ep3d /opt/easyprint3d/publicar.sh --estado || true
 
 if (( COMPARTIR )); then
   paso "Extra: carpeta compartida 'adjuntos' (solo red de la casa)"
@@ -204,7 +220,7 @@ if (( COMPARTIR )); then
    browseable = yes
    create mask = 0660
    directory mask = 2770
-   force group = easyprint-adjuntos
+   force group = ep3d-adjuntos
    veto files = /*.exe/*.bat/*.cmd/*.scr/*.lnk/*.js/*.vbs/*.ps1/*.msi/
 
 [limpios]
@@ -225,7 +241,7 @@ paso "Listo"
 cat <<EOF
   Página:         http://127.0.0.1:8080 (dentro de la Pi). Falta conectar el túnel de Cloudflare.
   Publicación:    automática cada 5 minutos. Registro: /var/log/easyprint3d/publicar.log
-                  Volver atrás: sudo -u easyprint /opt/easyprint3d/publicar.sh --revertir
+                  Volver atrás: sudo -u ep3d /opt/easyprint3d/publicar.sh --revertir
   Archivos:       deja los archivos en /srv/adjuntos/entrada → salen a limpios/ o cuarentena/
                   Registro: /var/log/easyprint3d/adjuntos.log
   Reinicia una vez para apagar el Bluetooth: sudo reboot
