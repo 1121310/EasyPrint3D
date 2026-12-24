@@ -77,6 +77,7 @@
   }
   function enviar(metodo, ruta, cuerpo, opciones) {
     var binario = !!(opciones && opciones.binario);
+    if (B && sinSobre && /^equipo\//.test(ruta)) return Promise.reject(error('Falta actualizar la Raspberry.', 404)); // los mensajes nunca van abiertos
     if (!B || sinSobre || !/^(admin|equipo)\//.test(ruta)) return pedir(metodo, ruta, cuerpo, opciones);
     return cerrado(metodo, ruta, cuerpo, binario).catch(function (e) {
       // Raspberry con el programa anterior: lo de siempre sigue funcionando, los mensajes no

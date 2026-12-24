@@ -132,3 +132,4 @@
 }
 @media (prefers-reduced-motion: no-preference) { .msj:last-child .msj__caja { animation: msj .28s cubic-bezier(.2, 1.2, .4, 1); } @keyframes msj { from { opacity: 0; transform: translateY(10px) scale(.97); } } }
 .permisos label span { font-weight: 700; } .medidor p[hidden] { display: none; } .panel__bajada:empty, #espacio-estimacion:empty { display: none; }
+.charla[hidden] { display: none; } .pieza__estado { display: block; padding: 1.2rem; color: #A9BAAF; font-size: .9rem; } .pieza__estado[hidden] { display: none; } .pieza__foto img:not([src]) { display: none; }

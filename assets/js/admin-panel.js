@@ -364,7 +364,7 @@
   });
 
   // ---------- Mensajes internos ----------
-  var canal = 'todos', hilo = [], hayMas = false, canales = [];
+  var atrasado = 0, canal = 'todos', hilo = [], hayMas = false, canales = [];
   function cargarBuzon() {
     return A.get('equipo/buzon').then(function (r) {
       canales = r.conversaciones; miId = r.yo || ''; gente = r.gente || {};
@@ -383,7 +383,7 @@
         b.addEventListener('click', function () { canal = c.id; hilo = []; $('mensaje-error').textContent = ''; abrirMensajes(); });
         li.appendChild(b); ul.appendChild(li);
       });
-    }).catch(function (err) { if (err.status !== 404) return fallo(err); $('tab-mensajes').hidden = true; });
+    }).catch(function (err) { if (err.status !== 404 && err.status !== 426) return fallo(err); atrasado = err.status; $('charla').hidden = true; $('mensajes-bajada').textContent = atrasado === 426 ? 'Recarga la página para ver los mensajes.' : 'Falta actualizar la Raspberry: cd ~/EasyPrint3D && git pull origin main && sudo bash servidor/instalar.sh --solo-app'; });
   }
   // Foto de la persona o sus iniciales, siempre del mismo color
   var miId = '', gente = {}, caras = {}, TONOS = ['#FFC21A', '#62E08C', '#7FB8FF', '#FF9E80', '#D7A6FF', '#7FE3E0'];
@@ -437,7 +437,7 @@
       if (r.mensajes.length && nuevos.length) return A.post('equipo/leido', { con: de, n: r.mensajes[r.mensajes.length - 1].n }).then(cargarBuzon);
     }).catch(fallo);
   }
-  function abrirMensajes() { return cargarBuzon().then(function () { hilo = []; pintarHilo(true); return traer(); }); }
+  function abrirMensajes() { return cargarBuzon().then(function () { if (atrasado) return; hilo = []; pintarHilo(true); return traer(); }); }
 
   // Fotos y archivos
   var espacio = { max: 500 * 1048576, parte: 4 * 1048576 }, porEnviar = [], piezas = {}, cancelado = false;
@@ -460,9 +460,11 @@
     var c = piezas[a.id] = el('div', { 'class': 'pieza' }), foto = a.tipo && a.tam < 15e6;
     if (foto) {
       var ver = el('button', { type: 'button', 'class': 'pieza__foto', 'aria-label': 'Ver ' + a.nombre }), im = el('img', { alt: '' });
-      ver.addEventListener('asomo', function () { bajar(a, a.tipo).then(function (u) { im.src = u; im.alt = a.nombre; }, function () { im.alt = 'No se pudo abrir'; }); }); asomo.observe(ver);
+      var estado = el('span', { 'class': 'pieza__estado' }, 'Abriendo…'); ver.appendChild(estado);
+      var abrirla = function () { estado.hidden = false; estado.textContent = 'Abriendo…'; bajar(a, a.tipo).then(function (u) { im.src = u; im.alt = a.nombre; estado.hidden = true; }, function (e) { estado.textContent = e.message + ' Toca para intentar otra vez.'; }); };
+      ver.addEventListener('asomo', abrirla); asomo.observe(ver);
       im.addEventListener('load', function () { var h = $('hilo-mensajes'); if (h.scrollHeight - h.scrollTop - h.clientHeight < im.offsetHeight + 90) h.scrollTop = h.scrollHeight; });
-      ver.addEventListener('click', function () { if (!im.src) return; $('visor-foto').src = im.src; $('visor-foto').alt = a.nombre; $('visor-bajar').href = im.src; $('visor-bajar').setAttribute('download', a.nombre); $('visor').showModal(); });
+      ver.addEventListener('click', function () { if (!im.src) { if (estado.textContent !== 'Abriendo…') abrirla(); return; } $('visor-foto').src = im.src; $('visor-foto').alt = a.nombre; $('visor-bajar').href = im.src; $('visor-bajar').setAttribute('download', a.nombre); $('visor').showModal(); });
       ver.appendChild(im); c.appendChild(ver);
     } else {
       var en = el('button', { type: 'button', 'class': 'pieza__archivo' }), n = el('span'), pesa = el('small', null, peso(a.tam));
@@ -499,11 +501,20 @@
     }, function () { throw new Error('No pude leer esa foto. Prueba con otra.'); }).catch(function (e) { $('mensaje-error').textContent = e.message; });
   });
   function agregarArchivos(lista) {
-    var e = '';
+    var e = '', pend = [];
     Array.prototype.forEach.call(lista, function (f) {
+      // El iPhone guarda en HEIC, que casi ningún computador abre: si este equipo puede leerla, se convierte a JPG
+      if (/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name)) { pend.push(aJpg(f)); return; }
       if (f.size > espacio.max) e = f.name + ' pesa más de ' + Math.round(espacio.max / 1048576) + ' MB.'; else if (!f.size) e = f.name + ' está vacío.'; else if (porEnviar.length >= 10) e = 'Máximo 10 archivos a la vez.'; else porEnviar.push(f);
     });
     $('mensaje-error').textContent = e; pintarPorEnviar();
+    if (pend.length) Promise.all(pend).then(function (fs) { fs.forEach(function (f) { if (porEnviar.length < 10 && f.size <= espacio.max) porEnviar.push(f); }); pintarPorEnviar(); });
+  }
+  function aJpg(f) {
+    return createImageBitmap(f).then(function (b) {
+      var c = el('canvas', { width: b.width, height: b.height }); c.getContext('2d').drawImage(b, 0, 0);
+      return new Promise(function (ok, mal) { c.toBlob(function (j) { if (j) ok(new File([j], f.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' })); else mal(); }, 'image/jpeg', 0.9); });
+    }).catch(function () { return f; }); // si no se puede, va como archivo
   }
   function pintarPorEnviar(avance) {
     var ul = $('por-enviar'); ul.textContent = ''; ul.hidden = !porEnviar.length;
@@ -546,7 +557,7 @@
     if (t === 'drop' && !$('form-mensaje').hidden && !$('form-mensaje').querySelector('[type=submit]').disabled) agregarArchivos(e.dataTransfer.files);
   }); });
 
-  function refrescarHilo() { return traer().then(cargarBuzon); }
+  function refrescarHilo() { if (atrasado) return Promise.resolve(); return traer().then(cargarBuzon); }
   $('form-mensaje').addEventListener('submit', function (e) {
     e.preventDefault();
     var i = $('mensaje-texto'), b = this.querySelector('[type=submit]'), t = i.value.trim();
