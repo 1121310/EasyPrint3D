@@ -11,6 +11,7 @@ const { Almacen } = require('./almacen');
 const { Estadisticas, diaDe } = require('./estadisticas');
 const { Sistema } = require('./sistema');
 const { Mensajes } = require('./mensajes');
+const { Sobres, nuevaIdentidad } = require('./sobre');
 const { Archivos, PARTE, MAX, PROGRAMAS, imagen } = require('./archivos');
 const fs = require('node:fs');
 // En la Pi el archivo se copia junto al servidor; en el repositorio está en assets/js
@@ -56,7 +57,7 @@ class Limites {
 class ErrorApi extends Error {
   constructor(codigo, mensaje, extra) { super(mensaje); this.codigo = codigo; this.extra = extra; }
 }
-const RESPONDIDO = Symbol('la ruta ya respondió');
+class Bytes { constructor(datos) { this.datos = datos; } } // una ruta que no contesta JSON
 const falla = (codigo, mensaje, extra) => { throw new ErrorApi(codigo, mensaje, extra); };
 
 // ---------------- Validación ----------------
@@ -97,6 +98,8 @@ function crearServidor(opciones = {}) {
   const stats = new Estadisticas(db.dir, db.claves.datos);
   setInterval(() => { try { stats.guardar(); } catch (e) { console.error(e); } }, MIN).unref();
   const mensajes = new Mensajes(db.dir, db.claves.datos);
+  if (!D.identidad) { D.identidad = nuevaIdentidad(); db.guardar(); }
+  const sobres = new Sobres(D.identidad);
   const archivos = new Archivos(db.dir, db.claves.datos, opciones.archivos);
   const esPersonal = (u) => !!u && (u.rol === 'admin' || u.rol === 'equipo');
   const puede = (u, permiso) => u.rol === 'admin' || (u.rol === 'equipo' && (u.permisos || []).includes(permiso));
@@ -665,6 +668,11 @@ function crearServidor(opciones = {}) {
     return { ok: true };
   });
 
+  ruta('POST', '/api/sobre/abrir', { personal: true }, ({ ses, cuerpo }) => {
+    if (!lim.permitir('sobre:' + ses.u.id, 40, 10 * MIN)) falla(429, 'Vas muy rápido. Espera unos minutos.');
+    return sobres.abrir(cuerpo.pub, ses.s.csrf) || falla(400, 'No se pudo cerrar la conexión.');
+  });
+
   // ---------- Mensajes internos ----------
   // Cada trabajador ve el canal de todos y su conversación con el dueño. El dueño ve todas: por ahí pasa todo.
   function canalDe(u, con) {
@@ -674,7 +682,7 @@ function crearServidor(opciones = {}) {
     if (!t || (t.rol !== 'equipo' && !mensajes.lista.some((m) => m.canal === t.id))) falla(404, 'Esa persona ya no está en el equipo.');
     return t.id;
   }
-  ruta('GET', '/api/equipo/buzon', { personal: true }, ({ ses }) => {
+  ruta('GET', '/api/equipo/buzon', { personal: true, sobre: true }, ({ ses }) => {
     const u = ses.u, leidos = u.leidos || {};
     const fila = (id, nombre, canal, extra) => ({ id, nombre, ...mensajes.resumen(canal, u.id, leidos[canal] || 0), ...extra });
     const lista = [fila('todos', 'Todo el equipo', 'todos')];
@@ -685,13 +693,13 @@ function crearServidor(opciones = {}) {
     } else lista.push(fila('dueno', (duenos()[0] || { nombre: 'Administración' }).nombre, u.id, { cara: (duenos()[0] || {}).id }));
     return { conversaciones: lista, integro: mensajes.integro, yo: u.id, gente: Object.fromEntries([...duenos(), ...equipo()].map((x) => [x.id, { nombre: x.nombre, foto: x.foto ? C.sha256(x.foto).slice(0, 8) : '' }])), archivos: { usado: archivos.usado(), cupo: archivos.cupo(), max: MAX, parte: PARTE } };
   });
-  ruta('GET', '/api/equipo/mensajes', { personal: true }, ({ ses, url }) => {
+  ruta('GET', '/api/equipo/mensajes', { personal: true, sobre: true }, ({ ses, url }) => {
     const antes = Number(url.searchParams.get('antes'));
     const r = mensajes.leer(canalDe(ses.u, url.searchParams.get('con')), Number.isInteger(antes) && antes > 0 ? antes : Infinity);
     return { hayMas: r.hayMas, mensajes: r.mensajes.map((m) => ({ n: m.n, de: m.autor, nombre: m.nombre, texto: m.texto, fecha: m.fecha, mio: m.autor === ses.u.id,
       archivo: m.archivo && { ...m.archivo, borrado: !archivos.existe(m.archivo.id) || undefined } })) };
   });
-  ruta('POST', '/api/equipo/mensaje', { personal: true }, ({ ses, cuerpo }) => {
+  ruta('POST', '/api/equipo/mensaje', { personal: true, sobre: true }, ({ ses, cuerpo }) => {
     if (!lim.permitir('mensaje:' + ses.u.id, 30, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
     const canal = canalVivo(ses.u, cuerpo.con), t = limpio(cuerpo.texto);
     if (!t) falla(400, 'Escribe el mensaje.');
@@ -711,7 +719,7 @@ function crearServidor(opciones = {}) {
   }
 
   // Foto de perfil: el navegador la reduce a 96 puntos antes de enviarla
-  ruta('POST', '/api/equipo/foto', { personal: true }, ({ ses, cuerpo }) => {
+  ruta('POST', '/api/equipo/foto', { personal: true, sobre: true }, ({ ses, cuerpo }) => {
     if (!lim.permitir('foto:' + ses.u.id, 10, 10 * MIN)) falla(429, 'Espera unos minutos para cambiarla otra vez.');
     if (cuerpo.foto === '') delete ses.u.foto;
     else {
@@ -721,17 +729,15 @@ function crearServidor(opciones = {}) {
     }
     db.guardar(); return { ok: true };
   });
-  ruta('GET', '/api/equipo/foto', { personal: true }, ({ res, url }) => {
+  ruta('GET', '/api/equipo/foto', { personal: true, sobre: true }, ({ url }) => {
     const u = D.usuarios[texto(url.searchParams.get('id'), 40)];
     if (!esPersonal(u) || !u.foto) falla(404, 'Sin foto.');
-    const b = Buffer.from(u.foto, 'base64');
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': b.length, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
-    res.end(b); return RESPONDIDO;
+    return new Bytes(Buffer.from(u.foto, 'base64'));
   });
 
   // Fotos y archivos: se anuncian, llegan por partes y al completarse aparecen en la conversación
   const subidaDe = (ses, id) => { const s = archivos.subidas.get(texto(id, 40)); if (!s || s.usuario !== ses.u.id) falla(404, 'La subida se interrumpió. Envíalo otra vez.'); return s; };
-  ruta('POST', '/api/equipo/archivo/iniciar', { personal: true }, ({ ses, cuerpo }) => {
+  ruta('POST', '/api/equipo/archivo/iniciar', { personal: true, sobre: true }, ({ ses, cuerpo }) => {
     if (!lim.permitir('archivo:' + ses.u.id, 60, 10 * MIN)) falla(429, 'Son muchos archivos seguidos. Espera unos minutos.');
     const canal = canalVivo(ses.u, cuerpo.con), nombre = Archivos.nombre(cuerpo.nombre), tam = cuerpo.tam;
     if (!nombre) falla(400, 'Ese archivo no tiene un nombre válido.');
@@ -742,42 +748,34 @@ function crearServidor(opciones = {}) {
     if ([...archivos.subidas.values()].filter((s) => s.usuario === ses.u.id).length >= 3) falla(429, 'Espera a que terminen las otras subidas.');
     return { id: archivos.iniciar({ usuario: ses.u.id, canal, nombre, tam, texto: limpio(cuerpo.texto) }).id, parte: PARTE };
   });
-  ruta('POST', '/api/equipo/archivo/parte', { personal: true, binario: true }, async ({ req, ses, url }) => {
+  ruta('POST', '/api/equipo/archivo/parte', { personal: true, binario: true, sobre: true }, ({ ses, url, cuerpo }) => {
     const s = subidaDe(ses, url.searchParams.get('id')), n = Number(url.searchParams.get('n'));
-    if (n === s.n - 1) { req.resume(); return { ok: true, sigue: s.n }; } // ya había llegado: se perdió la respuesta, no la parte
-    if (n !== s.n || s.ocupada) falla(409, 'Las partes llegaron en desorden. Envíalo otra vez.');
-    s.ocupada = true;
-    try { archivos.parte(s, n, await leerBytes(req, archivos.largo(s, n))); } finally { s.ocupada = false; }
+    if (n === s.n - 1) return { ok: true, sigue: s.n }; // ya había llegado: se perdió la respuesta, no la parte
+    if (n !== s.n) falla(409, 'Las partes llegaron en desorden. Envíalo otra vez.');
+    if (cuerpo.length !== archivos.largo(s, n)) falla(400, 'La parte llegó incompleta.', { reintentar: true });
+    archivos.parte(s, n, cuerpo);
     if (s.n < s.partes) return { ok: true, sigue: s.n };
     try { canalVivo(ses.u, s.canal === ses.u.id ? 'dueno' : s.canal); } catch (e) { archivos.cancelar(s); throw e; }
     const a = archivos.terminar(s);
     return { ...publicar(ses.u, s.canal, s.texto, a), listo: true };
   });
-  ruta('POST', '/api/equipo/archivo/cancelar', { personal: true }, ({ ses, cuerpo }) => { archivos.cancelar(subidaDe(ses, cuerpo.id)); return { ok: true }; });
-  ruta('GET', '/api/equipo/archivo', { personal: true }, async ({ res, ses, url }) => {
+  ruta('POST', '/api/equipo/archivo/cancelar', { personal: true, sobre: true }, ({ ses, cuerpo }) => { archivos.cancelar(subidaDe(ses, cuerpo.id)); return { ok: true }; });
+  ruta('GET', '/api/equipo/archivo', { personal: true, sobre: true }, ({ ses, url }) => {
     const m = mensajes.conArchivo(texto(url.searchParams.get('id'), 40)), a = m && m.archivo;
     if (!a || (m.canal !== 'todos' && ses.u.rol !== 'admin' && m.canal !== ses.u.id) || !archivos.existe(a.id)) falla(404, 'Ese archivo ya no está.');
-    const ver = a.tipo && url.searchParams.get('ver') === '1', partes = archivos.leer(a);
-    const primera = await partes.next(); // si está dañado se sabe antes de empezar a responder
-    res.writeHead(200, { 'Content-Type': ver ? a.tipo : 'application/octet-stream', 'Content-Length': a.tam, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': (ver ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(a.nombre).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16)) });
-    try {
-      for (let p = primera; !p.done && !res.destroyed; p = await partes.next()) {
-        if (!res.write(p.value)) await new Promise((ok) => { const f = () => { res.off('drain', f); res.off('close', f); ok(); }; res.on('drain', f); res.on('close', f); });
-      }
-      res.end();
-    } catch (e) { console.error('Archivo dañado:', e.message); res.destroy(); } finally { await partes.return(); }
-    return RESPONDIDO;
+    const n = Number(url.searchParams.get('n'));
+    if (!Number.isInteger(n) || n < 0 || n >= Math.ceil(a.tam / PARTE)) falla(400, 'Esa parte no existe.');
+    try { return new Bytes(archivos.leer(a, n)); } catch (e) { console.error('Archivo dañado:', e.message); return falla(500, 'Ese archivo está dañado.'); }
   });
   // Solo el dueño, para liberar espacio. El mensaje se queda y dice que el archivo se eliminó.
-  ruta('POST', '/api/equipo/archivo/borrar', { admin: true }, ({ req, ses, cuerpo }) => {
+  ruta('POST', '/api/equipo/archivo/borrar', { admin: true, sobre: true }, ({ req, ses, cuerpo }) => {
     const m = mensajes.conArchivo(texto(cuerpo.id, 40));
     if (!m || !archivos.existe(m.archivo.id)) falla(404, 'Ese archivo ya no está.');
     archivos.borrar(m.archivo.id);
     db.auditar({ evento: 'equipo_archivo_borrado', usuario: ses.u.id, objetivo: m.autor, ip: ipCorta(req.ip) });
     return { ok: true };
   });
-  ruta('POST', '/api/equipo/leido', { personal: true }, ({ ses, cuerpo }) => {
+  ruta('POST', '/api/equipo/leido', { personal: true, sobre: true }, ({ ses, cuerpo }) => {
     const canal = canalDe(ses.u, cuerpo.con), n = Number.isInteger(cuerpo.n) ? Math.min(cuerpo.n, mensajes.lista.length) : 0;
     if (n > ((ses.u.leidos || {})[canal] || 0)) { ses.u.leidos = { ...ses.u.leidos, [canal]: n }; db.guardar(); }
     return { ok: true };
@@ -826,7 +824,7 @@ function crearServidor(opciones = {}) {
         if (grande) return;
         try {
           const v = JSON.parse(Buffer.concat(partes).toString('utf8') || '{}',
-            (k, val) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : val));
+            sinTrampa);
           if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error();
           ok(v);
         } catch { mal(new ErrorApi(400, 'Datos mal formados.')); }
@@ -835,17 +833,17 @@ function crearServidor(opciones = {}) {
     });
   }
 
-  // Una parte de un archivo: tiene que medir exactamente lo anunciado
-  function leerBytes(req, largo) {
+  function leerBytes(req, max) {
     return new Promise((ok, mal) => {
-      if (Number(req.headers['content-length']) !== largo) return mal(new ErrorApi(400, 'La parte llegó incompleta.', { reintentar: true }));
+      const largo = Number(req.headers['content-length']);
+      if (!Number.isSafeInteger(largo) || largo < 1 || largo > max) return mal(new ErrorApi(413, 'Petición demasiado grande.'));
       const b = Buffer.allocUnsafe(largo); let n = 0;
       req.on('data', (c) => { if (n + c.length <= largo) c.copy(b, n); n += c.length; });
-      req.on('end', () => (n === largo ? ok(b) : mal(new ErrorApi(400, 'La parte llegó incompleta.', { reintentar: true }))));
-      req.on('error', () => mal(new ErrorApi(400, 'Conexión interrumpida.')));
-      req.on('close', () => { if (n < largo) mal(new ErrorApi(400, 'Conexión interrumpida.')); });
+      req.on('close', () => (n === largo ? ok(b) : mal(new ErrorApi(400, 'Conexión interrumpida.'))));
+      req.on('end', () => { if (n === largo) ok(b); });
     });
   }
+  const sinTrampa = (k, val) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : val);
 
   // Bloquea peticiones que vengan de otras páginas (CSRF): el navegador no deja que otro sitio
   // envíe JSON con cabeceras propias sin pedir permiso, y este servidor nunca da ese permiso.
@@ -868,38 +866,75 @@ function crearServidor(opciones = {}) {
     req.ip = local && req.headers['x-real-ip'] ? String(req.headers['x-real-ip']).slice(0, 45) : req.socket.remoteAddress;
     let url;
     try { url = new URL(req.url, 'http://local'); } catch { return enviar(res, 400, { error: 'Ruta inválida.' }); }
+    const esSobre = req.method === 'POST' && url.pathname === '/api/sobre';
     const r = rutas[req.method + ' ' + url.pathname];
     try {
-      if (!r) falla(req.method === 'GET' || req.method === 'POST' ? 404 : 405, 'No existe.');
-      if (!lim.permitir((r.binario ? 'partes:' : 'api:') + req.ip, r.binario ? 400 : 120, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
+      if (!r && !esSobre) falla(req.method === 'GET' || req.method === 'POST' ? 404 : 405, 'No existe.');
+      if (!lim.permitir((esSobre ? 'sobres:' : 'api:') + req.ip, esSobre ? 500 : 120, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
       let cuerpo = {};
       if (req.method === 'POST') {
-        if (!origenConfiable(req, r.binario ? /^application\/octet-stream$/i : undefined)) falla(403, 'Petición rechazada por seguridad.');
-        if (!r.binario) cuerpo = await leerCuerpo(req); // lo binario se lee después de saber quién lo manda
+        if (!origenConfiable(req, esSobre ? /^application\/octet-stream$/i : undefined)) falla(403, 'Petición rechazada por seguridad.');
+        if (!esSobre) cuerpo = await leerCuerpo(req);
       }
       const ses = sesionDe(req);
-      if ((r.sesion || r.admin || r.personal) && !ses) falla(401, 'Tu sesión terminó. Vuelve a entrar.', { sinSesion: true });
-      if (ses && !r.sinFicha && req.method === 'POST' && !C.iguales(req.headers['x-ep3d-csrf'] || '', ses.s.csrf)) {
-        falla(403, 'Petición rechazada por seguridad. Recarga la página.');
-      }
-      if (r.admin || r.personal) {
-        if (r.admin ? ses.u.rol !== 'admin' : !esPersonal(ses.u)) falla(403, 'No tienes permiso.');
-        if (!(ses.u.totp && ses.u.totp.activo)) falla(403, 'Activa la verificación en dos pasos para usar el panel.', { necesitaDosPasos: true });
-        if (typeof r.personal === 'string' && !puede(ses.u, r.personal)) falla(403, 'No tienes permiso para esto. Pídeselo al dueño.', { sinPermiso: true });
-      }
-      const resultado = await r.fn({ req, res, url, cuerpo, ses });
-      if (resultado !== RESPONDIDO) enviar(res, 200, resultado);
+      if (esSobre) return await abrirSobre(req, res, url, ses);
+      if (r.sobre) falla(426, 'Actualiza la página para ver los mensajes.', { necesitaSobre: true }); // nunca van abiertos por Cloudflare
+      enviar(res, 200, await atender(r, { req, res, url, cuerpo, ses }, req.method));
     } catch (e) {
-      if (res.headersSent) { console.error(e); return res.destroy(); }
-      if (r && r.binario && !req.complete) { res.setHeader('Connection', 'close'); req.resume(); }
       if (e instanceof ErrorApi) {
-        if (e.codigo === 413) res.setHeader('Connection', 'close');
+        if (e.codigo === 413 || !req.complete) { res.setHeader('Connection', 'close'); req.resume(); }
         return enviar(res, e.codigo, { error: e.message, ...(e.extra || {}) });
       }
       console.error(e);
       enviar(res, 500, { error: 'Error interno. Intenta de nuevo.' });
     }
   });
+
+  function fichaValida(req, ses) { if (!C.iguales(req.headers['x-ep3d-csrf'] || '', ses.s.csrf)) falla(403, 'Petición rechazada por seguridad. Recarga la página.'); }
+  function atender(r, p, metodo) {
+    const { ses, req } = p;
+    if ((r.sesion || r.admin || r.personal) && !ses) falla(401, 'Tu sesión terminó. Vuelve a entrar.', { sinSesion: true });
+    if (ses && !r.sinFicha && metodo === 'POST') fichaValida(req, ses);
+    if (r.admin || r.personal) {
+      if (r.admin ? ses.u.rol !== 'admin' : !esPersonal(ses.u)) falla(403, 'No tienes permiso.');
+      if (!(ses.u.totp && ses.u.totp.activo)) falla(403, 'Activa la verificación en dos pasos para usar el panel.', { necesitaDosPasos: true });
+      if (typeof r.personal === 'string' && !puede(ses.u, r.personal)) falla(403, 'No tienes permiso para esto. Pídeselo al dueño.', { sinPermiso: true });
+    }
+    return r.fn(p);
+  }
+
+  // Lo de adentro del sobre es una petición normal: pasa por los mismos permisos y límites.
+  // Afuera solo se ve que alguien con sesión mandó tantos bytes.
+  async function abrirSobre(req, res, url, ses) {
+    if (!ses) falla(401, 'Tu sesión terminó. Vuelve a entrar.', { sinSesion: true });
+    fichaValida(req, ses);
+    const id = texto(url.searchParams.get('c'), 40), n = Number(url.searchParams.get('n')), canal = sobres.canal(id, n, ses.s.csrf);
+    if (!canal) falla(409, 'Vuelve a conectar.', { reabrir: true });
+    const p = sobres.leer(id, canal, n, await leerBytes(req, PARTE + 4096));
+    if (!p) falla(409, 'Vuelve a conectar.', { reabrir: true });
+    let estado = 200, r = null, sale;
+    try {
+      const m = p.cabeza.m === 'POST' ? 'POST' : 'GET', u = new URL(String(p.cabeza.u), 'http://local');
+      r = u.pathname.startsWith('/api/sobre') ? null : rutas[m + ' ' + u.pathname];
+      if (!r) falla(404, 'No existe.');
+      if (!r.binario && !lim.permitir('api:' + req.ip, 200, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
+      let cuerpo = p.cuerpo;
+      if (!r.binario) {
+        if (cuerpo.length > MAX_CUERPO) falla(413, 'Petición demasiado grande.');
+        try { cuerpo = cuerpo.length ? JSON.parse(cuerpo.toString('utf8'), sinTrampa) : {}; } catch { cuerpo = null; }
+        if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) falla(400, 'Datos mal formados.');
+      }
+      sale = await atender(r, { req, res, url: u, cuerpo, ses }, m);
+    } catch (e) {
+      if (!(e instanceof ErrorApi)) console.error(e);
+      estado = e instanceof ErrorApi ? e.codigo : 500;
+      sale = e instanceof ErrorApi ? { error: e.message, ...(e.extra || {}) } : { error: 'Error interno. Intenta de nuevo.' };
+    }
+    const bytes = sale instanceof Bytes, b = sobres.cerrar(id, canal, n, { s: estado, b: bytes || undefined }, bytes ? sale.datos : Buffer.from(JSON.stringify(sale)));
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'attachment' });
+    res.end(b);
+  }
+
   servidor.headersTimeout = 10000;
   servidor.requestTimeout = 120000; // una parte de 4 MB con internet lento; de los envíos lentos a propósito se encarga nginx
   servidor.keepAliveTimeout = 5000;

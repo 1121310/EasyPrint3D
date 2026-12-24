@@ -57,14 +57,10 @@ class Archivos {
   existe(id) { return /^[\w-]{24}$/.test(id) && fs.existsSync(this.ruta(id)); }
   // Queda una marca vacía para que la copia en el disco USB también lo borre
   borrar(id) { fs.writeFileSync(this.ruta(id, '.borrado'), '', { mode: 0o600 }); fs.unlinkSync(this.ruta(id)); }
-  async* leer(a) {
-    const partes = Math.ceil(a.tam / PARTE), llave = this.llave(a.id), f = await fs.promises.open(this.ruta(a.id));
-    try {
-      for (let n = 0; n < partes; n++) {
-        const b = Buffer.alloc((n === partes - 1 ? a.tam - n * PARTE : PARTE) + EXTRA), { bytesRead } = await f.read(b, 0, b.length, n * (PARTE + EXTRA));
-        yield C.descifrarBytes(b.subarray(0, bytesRead), llave, `${a.id}:${n}:${partes}`);
-      }
-    } finally { await f.close(); }
+  leer(a, n) {
+    const partes = Math.ceil(a.tam / PARTE), b = Buffer.allocUnsafe(this.largo({ tam: a.tam, partes }, n) + EXTRA), fd = fs.openSync(this.ruta(a.id), 'r');
+    let leidos; try { leidos = fs.readSync(fd, b, 0, b.length, n * (PARTE + EXTRA)); } finally { fs.closeSync(fd); }
+    return C.descifrarBytes(b.subarray(0, leidos), this.llave(a.id), `${a.id}:${n}:${partes}`);
   }
 }
 
