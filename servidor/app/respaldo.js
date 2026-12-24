@@ -86,7 +86,8 @@ function copiarEn(unidad, cfg, { datos = DATOS, limpios = LIMPIOS, ahora = new D
   const llave = Buffer.from(cfg.llave, 'base64'), dc = path.join(unidad, 'copias'), da = path.join(unidad, 'archivos');
   for (const d of [dc, da]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
   const todo = {};
-  for (const r of recorrer(datos)) todo[r] = fs.readFileSync(path.join(datos, r)).toString('base64');
+  // Los archivos del equipo pesan mucho y ya están cifrados: van aparte, uno por uno
+  for (const r of recorrer(datos)) if (!r.startsWith('archivos' + path.sep)) todo[r] = fs.readFileSync(path.join(datos, r)).toString('base64');
   if (!todo['datos.ep3d'] || !todo['claves.json']) throw new Error('No encontré los datos de la página en ' + datos);
   const plano = zlib.gzipSync(JSON.stringify({ fecha: ahora.toISOString(), archivos: todo }));
   // Fecha de Bogotá (UTC-5): así cada copia lleva el día del taller
@@ -106,9 +107,34 @@ function copiarEn(unidad, cfg, { datos = DATOS, limpios = LIMPIOS, ahora = new D
     const nombre = Buffer.from(JSON.stringify({ nombre: r, fecha: s.mtime }) + '\n');
     escribir(destino, empacar(Buffer.concat([nombre, fs.readFileSync(p)]), cfg)); nuevos++;
   }
-  const estado = { ultima: ahora.toISOString(), copias: fs.readdirSync(dc).filter((n) => n.endsWith('.respaldo')).length, archivos: fs.readdirSync(da).filter((n) => n.endsWith('.respaldo')).length, omitidos };
+  const equipo = copiarEquipo(path.join(datos, 'archivos'), path.join(unidad, 'equipo'));
+  const estado = { equipo: equipo.hay, sinEspacio: equipo.sinEspacio, ultima: ahora.toISOString(), copias: fs.readdirSync(dc).filter((n) => n.endsWith('.respaldo')).length, archivos: fs.readdirSync(da).filter((n) => n.endsWith('.respaldo')).length, omitidos };
   escribir(path.join(unidad, 'estado.json'), JSON.stringify(estado)); fs.chmodSync(path.join(unidad, 'estado.json'), 0o644);
   return { ...estado, nuevos };
+}
+
+// Fotos y archivos del equipo: se copian tal cual (cifrados con la llave que viaja en la copia diaria)
+function copiarEquipo(de, a, reserva = 300e6) {
+  let hay = 0, sinEspacio = 0;
+  if (!fs.existsSync(de)) return { hay, sinEspacio };
+  fs.mkdirSync(a, { recursive: true, mode: 0o700 });
+  for (const n of fs.readdirSync(de)) {
+    const o = path.join(de, n), d = path.join(a, n.replace(/\.borrado$/, '.ep3d'));
+    if (n.endsWith('.borrado')) { fs.rmSync(d, { force: true }); continue; }
+    if (!n.endsWith('.ep3d')) continue;
+    const tam = fs.statSync(o).size;
+    if (fs.existsSync(d) && fs.statSync(d).size === tam) { hay++; continue; }
+    const s = fs.statfsSync(a); if (s.bavail * s.bsize - tam < reserva) { sinEspacio++; continue; }
+    fs.copyFileSync(o, d + '.tmp'); const fd = fs.openSync(d + '.tmp', 'r+'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    if (huella(o) !== huella(d + '.tmp')) throw new Error('Un archivo del equipo no quedó bien copiado.');
+    fs.renameSync(d + '.tmp', d); hay++;
+  }
+  return { hay, sinEspacio };
+}
+function huella(f) {
+  const h = crypto.createHash('sha256'), b = Buffer.allocUnsafe(1 << 20), fd = fs.openSync(f, 'r');
+  try { for (let n; (n = fs.readSync(fd, b, 0, b.length, null));) h.update(b.subarray(0, n)); } finally { fs.closeSync(fd); }
+  return h.digest('hex');
 }
 
 // ---------- Restaurar ----------
@@ -119,6 +145,8 @@ function restaurar(archivo, dir, frase) {
   for (const [n, c] of Object.entries(r.archivos)) {
     const p = dentro(dir, n); fs.mkdirSync(path.dirname(p), { recursive: true, mode: 0o700 }); fs.writeFileSync(p, Buffer.from(c, 'base64'), { mode: 0o600, flag: 'wx' });
   }
+  const eq = path.join(path.dirname(archivo), '..', 'equipo');
+  if (fs.existsSync(eq)) copiarEquipo(eq, path.join(dir, 'archivos'), 1e9);
   return { fecha: r.fecha, archivos: Object.keys(r.archivos).length };
 }
 function sacarArchivos(carpeta, dir, frase) {

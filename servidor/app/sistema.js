@@ -28,7 +28,7 @@ function unidades(base = UNIDADES) {
       if (fs.statSync(u).dev === fs.statSync(base).dev) return { nombre, conectada: false };
       let e = {}; try { e = JSON.parse(leer(path.join(u, 'estado.json')) || '{}') || {}; } catch { /* aún sin copias */ }
       const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
-      return { nombre, conectada: true, disco: disco(u), copia: Date.parse(e.ultima) || null, copias: n(e.copias), archivos: n(e.archivos) };
+      return { nombre, conectada: true, disco: disco(u), copia: Date.parse(e.ultima) || null, copias: n(e.copias), archivos: n(e.archivos) + n(e.equipo), sinEspacio: n(e.sinEspacio) };
     } catch { return { nombre, conectada: false }; }
   });
 }

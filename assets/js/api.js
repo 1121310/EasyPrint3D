@@ -6,16 +6,16 @@
   var csrf = '';
 
   function pedir(metodo, ruta, cuerpo, opciones) {
-    var h = { 'Accept': 'application/json' };
+    var h = { 'Accept': 'application/json' }, binario = !!(opciones && opciones.binario);
     if (metodo === 'POST') {
-      h['Content-Type'] = 'application/json';
+      h['Content-Type'] = binario ? 'application/octet-stream' : 'application/json';
       h['X-EP3D'] = '1';
       if (csrf) h['X-EP3D-CSRF'] = csrf;
     }
     return fetch('/api/' + ruta, {
       method: metodo, headers: h, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
       keepalive: !!(opciones && opciones.keepalive),
-      body: metodo === 'POST' ? JSON.stringify(cuerpo || {}) : undefined
+      body: metodo !== 'POST' ? undefined : binario ? cuerpo : JSON.stringify(cuerpo || {})
     }).then(function (r) {
       var tipo = r.headers.get('content-type') || '';
       if (tipo.indexOf('application/json') !== 0) {
@@ -47,6 +47,7 @@
   window.EP3DApi = Object.freeze({
     get: function (ruta) { return pedir('GET', ruta); },
     post: function (ruta, cuerpo, opciones) { return pedir('POST', ruta, cuerpo, opciones); },
+    subir: function (ruta, parte) { return pedir('POST', ruta, parte, { binario: true }); },
     sesion: function () { return pedir('GET', 'sesion'); },
     volverSeguro: volverSeguro,
     // Lleva a iniciar sesión y regresa a esta misma página después

@@ -11,6 +11,7 @@ const { Almacen } = require('./almacen');
 const { Estadisticas, diaDe } = require('./estadisticas');
 const { Sistema } = require('./sistema');
 const { Mensajes } = require('./mensajes');
+const { Archivos, PARTE, MAX, PROGRAMAS, imagen } = require('./archivos');
 const fs = require('node:fs');
 // En la Pi el archivo se copia junto al servidor; en el repositorio está en assets/js
 const Codigo = require(fs.existsSync(path.join(__dirname, 'pedido-codigo.js')) ? './pedido-codigo.js' : '../../assets/js/pedido-codigo.js');
@@ -55,6 +56,7 @@ class Limites {
 class ErrorApi extends Error {
   constructor(codigo, mensaje, extra) { super(mensaje); this.codigo = codigo; this.extra = extra; }
 }
+const RESPONDIDO = Symbol('la ruta ya respondió');
 const falla = (codigo, mensaje, extra) => { throw new ErrorApi(codigo, mensaje, extra); };
 
 // ---------------- Validación ----------------
@@ -95,6 +97,7 @@ function crearServidor(opciones = {}) {
   const stats = new Estadisticas(db.dir, db.claves.datos);
   setInterval(() => { try { stats.guardar(); } catch (e) { console.error(e); } }, MIN).unref();
   const mensajes = new Mensajes(db.dir, db.claves.datos);
+  const archivos = new Archivos(db.dir, db.claves.datos, opciones.archivos);
   const esPersonal = (u) => !!u && (u.rol === 'admin' || u.rol === 'equipo');
   const puede = (u, permiso) => u.rol === 'admin' || (u.rol === 'equipo' && (u.permisos || []).includes(permiso));
   const sistema = new Sistema(db.dir);
@@ -655,7 +658,7 @@ function crearServidor(opciones = {}) {
     const u = D.usuarios[texto(cuerpo.id, 40)];
     if (!u || u.rol !== 'equipo') falla(404, 'Esa persona ya no está en el equipo.');
     u.rol = 'cliente';
-    delete u.permisos; delete u.equipoDesde; delete u.leidos;
+    delete u.permisos; delete u.foto; delete u.equipoDesde; delete u.leidos;
     cerrarSesionesDe(u.id); // pierde el acceso en este mismo instante
     db.guardar();
     db.auditar({ evento: 'equipo_quitado', usuario: ses.u.id, objetivo: u.id, ip: ipCorta(req.ip) });
@@ -679,24 +682,100 @@ function crearServidor(opciones = {}) {
       const ids = new Set(equipo().map((x) => x.id));
       for (const m of mensajes.lista) if (m.canal !== 'todos') ids.add(m.canal); // también lo hablado con quien ya salió
       for (const id of ids) { const x = D.usuarios[id], ex = !x || x.rol !== 'equipo'; lista.push(fila(id, x ? x.nombre : 'Cuenta borrada', id, { salio: ex })); }
-    } else lista.push(fila('dueno', (duenos()[0] || { nombre: 'Administración' }).nombre, u.id));
-    return { conversaciones: lista, integro: mensajes.integro };
+    } else lista.push(fila('dueno', (duenos()[0] || { nombre: 'Administración' }).nombre, u.id, { cara: (duenos()[0] || {}).id }));
+    return { conversaciones: lista, integro: mensajes.integro, yo: u.id, gente: Object.fromEntries([...duenos(), ...equipo()].map((x) => [x.id, { nombre: x.nombre, foto: x.foto ? C.sha256(x.foto).slice(0, 8) : '' }])), archivos: { usado: archivos.usado(), cupo: archivos.cupo(), max: MAX, parte: PARTE } };
   });
   ruta('GET', '/api/equipo/mensajes', { personal: true }, ({ ses, url }) => {
     const antes = Number(url.searchParams.get('antes'));
     const r = mensajes.leer(canalDe(ses.u, url.searchParams.get('con')), Number.isInteger(antes) && antes > 0 ? antes : Infinity);
-    return { hayMas: r.hayMas, mensajes: r.mensajes.map((m) => ({ n: m.n, nombre: m.nombre, texto: m.texto, fecha: m.fecha, mio: m.autor === ses.u.id })) };
+    return { hayMas: r.hayMas, mensajes: r.mensajes.map((m) => ({ n: m.n, de: m.autor, nombre: m.nombre, texto: m.texto, fecha: m.fecha, mio: m.autor === ses.u.id,
+      archivo: m.archivo && { ...m.archivo, borrado: !archivos.existe(m.archivo.id) || undefined } })) };
   });
   ruta('POST', '/api/equipo/mensaje', { personal: true }, ({ ses, cuerpo }) => {
     if (!lim.permitir('mensaje:' + ses.u.id, 30, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
-    const canal = canalDe(ses.u, cuerpo.con);
-    if (ses.u.rol === 'admin' && canal !== 'todos' && D.usuarios[canal].rol !== 'equipo') falla(400, 'Esa persona ya no está en el equipo.');
-    const t = texto(cuerpo.texto, 2000).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    const canal = canalVivo(ses.u, cuerpo.con), t = limpio(cuerpo.texto);
     if (!t) falla(400, 'Escribe el mensaje.');
-    const m = mensajes.agregar(canal, ses.u, t);
-    ses.u.leidos = { ...ses.u.leidos, [canal]: m.n };
+    return publicar(ses.u, canal, t);
+  });
+  function canalVivo(u, con) {
+    const canal = canalDe(u, con);
+    if (u.rol === 'admin' && canal !== 'todos' && D.usuarios[canal].rol !== 'equipo') falla(400, 'Esa persona ya no está en el equipo.');
+    return canal;
+  }
+  const limpio = (v) => texto(v, 2000).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  function publicar(u, canal, t, archivo) {
+    const m = mensajes.agregar(canal, u, t, archivo);
+    u.leidos = { ...u.leidos, [canal]: m.n };
     db.guardar();
     return { ok: true, n: m.n };
+  }
+
+  // Foto de perfil: el navegador la reduce a 96 puntos antes de enviarla
+  ruta('POST', '/api/equipo/foto', { personal: true }, ({ ses, cuerpo }) => {
+    if (!lim.permitir('foto:' + ses.u.id, 10, 10 * MIN)) falla(429, 'Espera unos minutos para cambiarla otra vez.');
+    if (cuerpo.foto === '') delete ses.u.foto;
+    else {
+      const b = typeof cuerpo.foto === 'string' && /^[A-Za-z0-9+/]{100,7500}={0,2}$/.test(cuerpo.foto) ? Buffer.from(cuerpo.foto, 'base64') : null;
+      if (!b || imagen(b) !== 'image/jpeg') falla(400, 'No pude leer esa foto. Prueba con otra.');
+      ses.u.foto = b.toString('base64');
+    }
+    db.guardar(); return { ok: true };
+  });
+  ruta('GET', '/api/equipo/foto', { personal: true }, ({ res, url }) => {
+    const u = D.usuarios[texto(url.searchParams.get('id'), 40)];
+    if (!esPersonal(u) || !u.foto) falla(404, 'Sin foto.');
+    const b = Buffer.from(u.foto, 'base64');
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': b.length, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+    res.end(b); return RESPONDIDO;
+  });
+
+  // Fotos y archivos: se anuncian, llegan por partes y al completarse aparecen en la conversación
+  const subidaDe = (ses, id) => { const s = archivos.subidas.get(texto(id, 40)); if (!s || s.usuario !== ses.u.id) falla(404, 'La subida se interrumpió. Envíalo otra vez.'); return s; };
+  ruta('POST', '/api/equipo/archivo/iniciar', { personal: true }, ({ ses, cuerpo }) => {
+    if (!lim.permitir('archivo:' + ses.u.id, 60, 10 * MIN)) falla(429, 'Son muchos archivos seguidos. Espera unos minutos.');
+    const canal = canalVivo(ses.u, cuerpo.con), nombre = Archivos.nombre(cuerpo.nombre), tam = cuerpo.tam;
+    if (!nombre) falla(400, 'Ese archivo no tiene un nombre válido.');
+    if (!Number.isSafeInteger(tam) || tam < 1) falla(400, 'Ese archivo está vacío.');
+    if (tam > MAX) falla(413, 'El máximo por archivo es ' + MAX / 1048576 + ' MB.');
+    if (PROGRAMAS.test(nombre)) falla(400, 'Por seguridad no se envían programas ni páginas web.');
+    if (tam > archivos.cupo()) falla(507, 'No queda espacio en la Raspberry para ese archivo.');
+    if ([...archivos.subidas.values()].filter((s) => s.usuario === ses.u.id).length >= 3) falla(429, 'Espera a que terminen las otras subidas.');
+    return { id: archivos.iniciar({ usuario: ses.u.id, canal, nombre, tam, texto: limpio(cuerpo.texto) }).id, parte: PARTE };
+  });
+  ruta('POST', '/api/equipo/archivo/parte', { personal: true, binario: true }, async ({ req, ses, url }) => {
+    const s = subidaDe(ses, url.searchParams.get('id')), n = Number(url.searchParams.get('n'));
+    if (n === s.n - 1) { req.resume(); return { ok: true, sigue: s.n }; } // ya había llegado: se perdió la respuesta, no la parte
+    if (n !== s.n || s.ocupada) falla(409, 'Las partes llegaron en desorden. Envíalo otra vez.');
+    s.ocupada = true;
+    try { archivos.parte(s, n, await leerBytes(req, archivos.largo(s, n))); } finally { s.ocupada = false; }
+    if (s.n < s.partes) return { ok: true, sigue: s.n };
+    try { canalVivo(ses.u, s.canal === ses.u.id ? 'dueno' : s.canal); } catch (e) { archivos.cancelar(s); throw e; }
+    const a = archivos.terminar(s);
+    return { ...publicar(ses.u, s.canal, s.texto, a), listo: true };
+  });
+  ruta('POST', '/api/equipo/archivo/cancelar', { personal: true }, ({ ses, cuerpo }) => { archivos.cancelar(subidaDe(ses, cuerpo.id)); return { ok: true }; });
+  ruta('GET', '/api/equipo/archivo', { personal: true }, async ({ res, ses, url }) => {
+    const m = mensajes.conArchivo(texto(url.searchParams.get('id'), 40)), a = m && m.archivo;
+    if (!a || (m.canal !== 'todos' && ses.u.rol !== 'admin' && m.canal !== ses.u.id) || !archivos.existe(a.id)) falla(404, 'Ese archivo ya no está.');
+    const ver = a.tipo && url.searchParams.get('ver') === '1', partes = archivos.leer(a);
+    const primera = await partes.next(); // si está dañado se sabe antes de empezar a responder
+    res.writeHead(200, { 'Content-Type': ver ? a.tipo : 'application/octet-stream', 'Content-Length': a.tam, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': (ver ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(a.nombre).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16)) });
+    try {
+      for (let p = primera; !p.done && !res.destroyed; p = await partes.next()) {
+        if (!res.write(p.value)) await new Promise((ok) => { const f = () => { res.off('drain', f); res.off('close', f); ok(); }; res.on('drain', f); res.on('close', f); });
+      }
+      res.end();
+    } catch (e) { console.error('Archivo dañado:', e.message); res.destroy(); } finally { await partes.return(); }
+    return RESPONDIDO;
+  });
+  // Solo el dueño, para liberar espacio. El mensaje se queda y dice que el archivo se eliminó.
+  ruta('POST', '/api/equipo/archivo/borrar', { admin: true }, ({ req, ses, cuerpo }) => {
+    const m = mensajes.conArchivo(texto(cuerpo.id, 40));
+    if (!m || !archivos.existe(m.archivo.id)) falla(404, 'Ese archivo ya no está.');
+    archivos.borrar(m.archivo.id);
+    db.auditar({ evento: 'equipo_archivo_borrado', usuario: ses.u.id, objetivo: m.autor, ip: ipCorta(req.ip) });
+    return { ok: true };
   });
   ruta('POST', '/api/equipo/leido', { personal: true }, ({ ses, cuerpo }) => {
     const canal = canalDe(ses.u, cuerpo.con), n = Number.isInteger(cuerpo.n) ? Math.min(cuerpo.n, mensajes.lista.length) : 0;
@@ -756,11 +835,23 @@ function crearServidor(opciones = {}) {
     });
   }
 
+  // Una parte de un archivo: tiene que medir exactamente lo anunciado
+  function leerBytes(req, largo) {
+    return new Promise((ok, mal) => {
+      if (Number(req.headers['content-length']) !== largo) return mal(new ErrorApi(400, 'La parte llegó incompleta.', { reintentar: true }));
+      const b = Buffer.allocUnsafe(largo); let n = 0;
+      req.on('data', (c) => { if (n + c.length <= largo) c.copy(b, n); n += c.length; });
+      req.on('end', () => (n === largo ? ok(b) : mal(new ErrorApi(400, 'La parte llegó incompleta.', { reintentar: true }))));
+      req.on('error', () => mal(new ErrorApi(400, 'Conexión interrumpida.')));
+      req.on('close', () => { if (n < largo) mal(new ErrorApi(400, 'Conexión interrumpida.')); });
+    });
+  }
+
   // Bloquea peticiones que vengan de otras páginas (CSRF): el navegador no deja que otro sitio
   // envíe JSON con cabeceras propias sin pedir permiso, y este servidor nunca da ese permiso.
-  function origenConfiable(req) {
+  function origenConfiable(req, tipo = /^application\/json\b/i) {
     if (req.headers['x-ep3d'] !== '1') return false;
-    if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return false;
+    if (!tipo.test(String(req.headers['content-type'] || ''))) return false;
     const sitio = req.headers['sec-fetch-site'];
     if (sitio && sitio !== 'same-origin') return false;
     const origen = req.headers.origin;
@@ -780,11 +871,11 @@ function crearServidor(opciones = {}) {
     const r = rutas[req.method + ' ' + url.pathname];
     try {
       if (!r) falla(req.method === 'GET' || req.method === 'POST' ? 404 : 405, 'No existe.');
-      if (!lim.permitir('api:' + req.ip, 120, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
+      if (!lim.permitir((r.binario ? 'partes:' : 'api:') + req.ip, r.binario ? 400 : 120, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
       let cuerpo = {};
       if (req.method === 'POST') {
-        if (!origenConfiable(req)) falla(403, 'Petición rechazada por seguridad.');
-        cuerpo = await leerCuerpo(req);
+        if (!origenConfiable(req, r.binario ? /^application\/octet-stream$/i : undefined)) falla(403, 'Petición rechazada por seguridad.');
+        if (!r.binario) cuerpo = await leerCuerpo(req); // lo binario se lee después de saber quién lo manda
       }
       const ses = sesionDe(req);
       if ((r.sesion || r.admin || r.personal) && !ses) falla(401, 'Tu sesión terminó. Vuelve a entrar.', { sinSesion: true });
@@ -797,8 +888,10 @@ function crearServidor(opciones = {}) {
         if (typeof r.personal === 'string' && !puede(ses.u, r.personal)) falla(403, 'No tienes permiso para esto. Pídeselo al dueño.', { sinPermiso: true });
       }
       const resultado = await r.fn({ req, res, url, cuerpo, ses });
-      enviar(res, 200, resultado);
+      if (resultado !== RESPONDIDO) enviar(res, 200, resultado);
     } catch (e) {
+      if (res.headersSent) { console.error(e); return res.destroy(); }
+      if (r && r.binario && !req.complete) { res.setHeader('Connection', 'close'); req.resume(); }
       if (e instanceof ErrorApi) {
         if (e.codigo === 413) res.setHeader('Connection', 'close');
         return enviar(res, e.codigo, { error: e.message, ...(e.extra || {}) });
@@ -808,7 +901,7 @@ function crearServidor(opciones = {}) {
     }
   });
   servidor.headersTimeout = 10000;
-  servidor.requestTimeout = 15000;
+  servidor.requestTimeout = 120000; // una parte de 4 MB con internet lento; de los envíos lentos a propósito se encarga nginx
   servidor.keepAliveTimeout = 5000;
   servidor.db = db;
   servidor.stats = stats;

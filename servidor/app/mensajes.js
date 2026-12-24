@@ -31,8 +31,8 @@ class Mensajes {
   }
 
   // canal: 'todos' o el id del trabajador que conversa con el dueño
-  agregar(canal, autor, texto) {
-    const m = { n: this.lista.length + 1, canal, autor: autor.id, nombre: autor.nombre, texto, fecha: new Date().toISOString() };
+  agregar(canal, autor, texto, archivo) {
+    const m = { n: this.lista.length + 1, canal, autor: autor.id, nombre: autor.nombre, texto, fecha: new Date().toISOString(), ...(archivo && { archivo }) };
     const linea = cifrar(JSON.stringify(m), this.clave, `easyprint3d:mensaje:${m.n}:${this.sello}`).toString('base64');
     const fd = fs.openSync(this.archivo, 'a', 0o600);
     try { fs.writeSync(fd, linea + '\n'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
@@ -50,6 +50,8 @@ class Mensajes {
     return { mensajes: r.slice(0, max).reverse(), hayMas };
   }
 
+  conArchivo(id) { return this.lista.find((m) => m.archivo && m.archivo.id === id); }
+
   resumen(canal, idLector, leidoHasta = 0) {
     let ultimo = null, nuevos = 0;
     for (let i = this.lista.length - 1; i >= 0; i--) {
@@ -59,7 +61,7 @@ class Mensajes {
       if (m.n <= leidoHasta) break;
       if (m.autor !== idLector) nuevos++;
     }
-    return { ultimo: ultimo && { texto: ultimo.texto.slice(0, 80), nombre: ultimo.nombre, fecha: ultimo.fecha, n: ultimo.n }, nuevos };
+    return { ultimo: ultimo && { texto: (ultimo.texto || (ultimo.archivo ? ultimo.archivo.nombre : '')).slice(0, 80), nombre: ultimo.nombre, fecha: ultimo.fecha, n: ultimo.n }, nuevos };
   }
 }
 module.exports = { Mensajes };

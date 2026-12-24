@@ -10,17 +10,17 @@
   <meta name="theme-color" content="#0A0C0B">
   <link rel="icon" type="image/png" href="../assets/img/favicon.png">
   <link rel="preload" href="../assets/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../assets/css/site.css?v=2026122409">
-  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122409">
-  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122409">
-  <script src="../assets/js/mantenimiento.js?v=2026122409"></script>
-  <script src="../assets/js/seguridad.js?v=2026122409"></script>
-  <script src="../assets/js/config.js?v=2026122409" defer></script>
-  <script src="../assets/js/main.js?v=2026122409" defer></script>
-  <script src="../assets/js/pedido-codigo.js?v=2026122409" defer></script>
-  <script src="../assets/js/api.js?v=2026122409" defer></script>
-  <script src="../assets/js/admin-graficas.js?v=2026122409" defer></script>
-  <script src="../assets/js/admin-panel.js?v=2026122409" defer></script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=2026122410">
+  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122410">
+  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122410">
+  <script src="../assets/js/mantenimiento.js?v=2026122410"></script>
+  <script src="../assets/js/seguridad.js?v=2026122410"></script>
+  <script src="../assets/js/config.js?v=2026122410" defer></script>
+  <script src="../assets/js/main.js?v=2026122410" defer></script>
+  <script src="../assets/js/pedido-codigo.js?v=2026122410" defer></script>
+  <script src="../assets/js/api.js?v=2026122410" defer></script>
+  <script src="../assets/js/admin-graficas.js?v=2026122410" defer></script>
+  <script src="../assets/js/admin-panel.js?v=2026122410" defer></script>
 </head>
 <body class="pagina-panel">
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -37,7 +37,7 @@
       <button type="button" role="tab" id="tab-servidor" aria-controls="vista-servidor" aria-selected="false" tabindex="-1">Servidor<span id="ind-servidor" class="globito globito--alerta" hidden>!</span></button>
     </div>
     <div class="torre" id="torre" role="status">
-      <p><b id="torre-marca">[ .... ]</b> <span id="torre-titulo">Revisando</span></p>
+      <p><b id="torre-marca"></b> <span id="torre-titulo">Revisando</span></p>
       <p id="torre-texto"></p>
       <p id="reloj" aria-hidden="true"></p>
     </div>
@@ -69,32 +69,38 @@
 
     <!-- Mensajes -->
     <section id="vista-mensajes" role="tabpanel" aria-labelledby="tab-mensajes" hidden>
-      <h1>Mensajes del equipo</h1>
+      <h1 class="solo-lectores">Mensajes del equipo</h1>
       <p class="panel__bajada" id="mensajes-bajada"></p>
       <div class="charla">
-        <ul class="charla__canales" id="canales"></ul>
+        <div class="charla__lado">
+          <button class="charla__yo" type="button" id="cambiar-foto" title="Cambiar mi foto"><span id="mi-cara"></span><span><strong id="mi-nombre"></strong><small>Cambiar foto</small></span></button>
+          <input id="mi-foto" type="file" accept="image/*" hidden>
+          <ul class="charla__canales" id="canales"></ul>
+        </div>
         <div class="charla__caja">
-          <h2 id="charla-titulo">Todo el equipo</h2>
+          <div class="tablero__cabeza charla__portada" id="charla-portada"><h2 id="charla-titulo">Todo el equipo</h2><div class="charla__caras" id="charla-caras"></div></div>
           <div class="charla__hilo" id="hilo-mensajes" role="log" aria-live="polite" tabindex="0" aria-labelledby="charla-titulo"></div>
+          <ul class="por-enviar" id="por-enviar" hidden></ul>
+          <p class="mensaje" id="mensaje-error" role="alert"></p>
           <form id="form-mensaje" novalidate>
+            <button class="charla__clip" type="button" id="adjuntar" aria-label="Adjuntar fotos o archivos" title="Adjuntar fotos o archivos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.4a1.7 1.7 0 0 1-2.4-2.4L14.5 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <input id="mensaje-archivos" type="file" multiple hidden>
             <label class="solo-lectores" for="mensaje-texto">Escribe un mensaje</label>
-            <textarea id="mensaje-texto" rows="2" maxlength="2000" placeholder="Escribe un mensaje"></textarea>
+            <textarea id="mensaje-texto" rows="1" maxlength="2000" placeholder="Escribe un mensaje"></textarea>
             <button class="boton" type="submit">Enviar</button>
           </form>
-          <p class="mensaje" id="mensaje-error" role="alert"></p>
         </div>
       </div>
-      <p class="panel__letra">Los mensajes se guardan cifrados en la Raspberry y nadie puede editarlos ni borrarlos. El dueño puede leer todas las conversaciones. No envíen contraseñas por aquí.</p>
+      <p class="charla__pie"><span>El dueño puede leer este chat.</span> <span id="charla-espacio"></span></p>
     </section>
 
     <!-- Equipo -->
     <section id="vista-equipo" role="tabpanel" aria-labelledby="tab-equipo" hidden>
       <h1 id="equipo-titulo">Equipo</h1>
-      <p class="panel__bajada">Cada persona entra con su propia cuenta, ve solo lo que marques y todo lo que haga queda en Actividad.</p>
       <ul class="equipo" id="lista-equipo"></ul>
       <form class="grupo" id="form-equipo" novalidate>
         <h2 id="equipo-form-titulo">Dar acceso a alguien</h2>
-        <div class="campo"><label for="equipo-correo">Correo de su cuenta</label><input type="email" id="equipo-correo" maxlength="254" autocomplete="off"><span class="campo__pista">Primero debe crear su cuenta en la página, como cualquier cliente.</span></div>
+        <div class="campo"><label for="equipo-correo">Correo de su cuenta</label><input type="email" id="equipo-correo" maxlength="254" autocomplete="off"><span class="campo__pista">Debe tener cuenta en la página.</span></div>
         <fieldset class="permisos"><legend>¿Qué puede hacer?</legend><div id="equipo-permisos"></div></fieldset>
         <div class="campo"><label for="equipo-clave">Tu contraseña, para confirmar</label><input type="password" id="equipo-clave" maxlength="128" autocomplete="current-password"></div>
         <p class="mensaje" id="equipo-mensaje" role="alert"></p>
@@ -137,7 +143,7 @@
     <section id="vista-clientes" role="tabpanel" aria-labelledby="tab-clientes" hidden>
       <h1 id="clientes-titulo">Clientes</h1>
       <div class="codigo-restablecer" id="caja-restablecer" role="status" hidden>
-        <p>Envíale este código a <strong id="restablecer-para"></strong> por un canal privado. Sirve una sola vez, durante 30 minutos.</p>
+        <p>Para <strong id="restablecer-para"></strong>. Vence en 30 minutos.</p>
         <p class="clave-secreta" id="restablecer-codigo"></p>
         <button class="boton boton--peq" type="button" id="restablecer-copiar">Copiar código</button>
       </div>
@@ -150,7 +156,6 @@
       <p class="panel__bajada" id="auditoria-integridad"></p>
       <form class="grupo ajustes" id="form-ajustes" novalidate>
         <h2>Contraseñas mal escritas</h2>
-        <p class="grupo__ayuda">Tú decides cuándo se bloquea la entrada y cuándo se le avisa al cliente.</p>
         <div class="ajustes__fila">
           <div class="perilla" data-ajuste="avisarDesde"><label for="aj-avisarDesde">Avisar al cliente a los</label><div><button type="button" data-paso="-1" aria-label="Menos">−</button><input id="aj-avisarDesde" inputmode="numeric" maxlength="3" autocomplete="off"><button type="button" data-paso="1" aria-label="Más">+</button></div><span>intentos fallidos</span></div>
           <div class="perilla" data-ajuste="intentos"><label for="aj-intentos">Bloquear a los</label><div><button type="button" data-paso="-1" aria-label="Menos">−</button><input id="aj-intentos" inputmode="numeric" maxlength="3" autocomplete="off"><button type="button" data-paso="1" aria-label="Más">+</button></div><span>intentos fallidos</span></div>
@@ -158,7 +163,6 @@
         </div>
         <p class="mensaje" id="ajustes-mensaje" role="status"></p>
         <button class="boton" type="submit">Guardar</button>
-        <p class="grupo__ayuda" id="ajustes-correo"></p>
         <ul class="actividad" id="lista-avisos"></ul>
       </form>
       <div id="lista-auditoria"></div>
@@ -177,9 +181,10 @@
         <div class="medidores" id="medidores"></div>
         <ul class="salud" id="salud"></ul>
       </div>
-      <p class="panel__letra">Desde aquí solo se mira. Reiniciar o cambiar algo del sistema se hace en la Raspberry, para que nadie pueda dañarla aunque entre a tu panel.</p>
     </section>
   </main>
+
+  <dialog class="visor" id="visor" aria-label="Foto"><img id="visor-foto" alt=""><div><a class="boton" id="visor-bajar">Descargar</a><button class="boton boton--borde" type="button" id="visor-cerrar">Cerrar</button></div></dialog>
 
   <!-- Ficha del pedido -->
   <dialog class="ficha" id="ficha" aria-labelledby="editor-titulo">
@@ -191,7 +196,7 @@
         </button>
       </div>
       <div class="despacho" id="despacho" hidden><h3>Enviar a</h3><p id="despacho-texto"></p><button class="enlace-boton" type="button" id="despacho-copiar">Copiar</button></div>
-      <div class="campo"><label for="pedido-codigo">Código del pedido</label><input type="text" id="pedido-codigo" maxlength="20" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="EP-XXXXX-XXXXX"><span class="campo__pista" id="codigo-ayuda">Está en el asunto del correo de la cotización.</span></div>
+      <div class="campo"><label for="pedido-codigo">Código del pedido</label><input type="text" id="pedido-codigo" maxlength="20" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="EP-XXXXX-XXXXX"><span class="campo__pista" id="codigo-ayuda">En el asunto del correo.</span></div>
       <div class="campo"><label for="pedido-estado">¿En qué va?</label><select id="pedido-estado"></select></div>
       <div class="campos">
         <div class="campo"><label for="pedido-transportadora">Transportadora</label><input type="text" id="pedido-transportadora" maxlength="40" list="transportadoras" autocomplete="off"></div>
@@ -205,7 +210,7 @@
       <button class="boton boton--ancho" type="submit">Guardar</button>
       <details class="eliminar" id="eliminar">
         <summary>Eliminar este pedido</summary>
-        <p>Deja de aparecer aquí y en la cuenta del cliente. Queda guardado en Eliminados y en la Actividad.</p>
+        
         <div class="campo"><label for="eliminar-motivo">¿Por qué?</label><input type="text" id="eliminar-motivo" maxlength="120" list="motivos" autocomplete="off" placeholder="Ej.: pedido duplicado"></div>
         <datalist id="motivos"><option value="Pedido duplicado"></option><option value="Era una prueba"></option><option value="El cliente lo pidió"></option><option value="Nunca respondió"></option></datalist>
         <button class="boton boton--peligro" type="button" id="eliminar-boton">Eliminar pedido</button>
@@ -216,7 +221,7 @@
   <!-- Eliminados: apartado a propósito -->
   <dialog class="ficha" id="papelera" aria-labelledby="papelera-titulo">
     <div class="ficha__caja">
-      <div class="ficha__cabeza"><div><h2 id="papelera-titulo">Eliminados</h2><p>El cliente no los ve. Nada se borra del todo.</p></div><button class="ficha__cerrar" type="button" id="papelera-cerrar" aria-label="Cerrar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+      <div class="ficha__cabeza"><div><h2 id="papelera-titulo">Eliminados</h2></div><button class="ficha__cerrar" type="button" id="papelera-cerrar" aria-label="Cerrar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
       <ul class="guardados" id="lista-eliminados"></ul>
     </div>
   </dialog>
