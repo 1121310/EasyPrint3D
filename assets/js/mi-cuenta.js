@@ -391,7 +391,7 @@
       var m = sessionStorage.getItem('ep3d_aviso');
       if (m) { aviso(m, 'error'); sessionStorage.removeItem('ep3d_aviso'); }
     } catch (x) { /* nada */ }
-    if (usuario.rol !== 'cliente' && !usuario.dosPasos) {
+    if (usuario.rol !== 'cliente' && !usuario.dosPasos && !usuario.sinDosPasos) {
       aviso((usuario.rol === 'admin' ? 'Eres administrador' : 'Ya haces parte del equipo') + ': activa la verificación en dos pasos para poder usar el panel.', 'error');
       if (!location.hash) location.hash = '#seguridad';
     }

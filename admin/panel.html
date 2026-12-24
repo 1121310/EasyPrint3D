@@ -9,20 +9,20 @@
   <title>Panel | EasyPrint 3D</title>
   <meta name="theme-color" content="#F8F1E1">
   <link rel="icon" type="image/png" href="../assets/img/favicon.png">
-  <link rel="stylesheet" href="../assets/css/site.css?v=2026122419">
-  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122419">
-  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122419">
-  <script src="../assets/js/mantenimiento.js?v=2026122419"></script>
-  <script src="../assets/js/seguridad.js?v=2026122419"></script>
-  <script src="../assets/js/config.js?v=2026122419" defer></script>
-  <script src="../assets/js/main.js?v=2026122419" defer></script>
-  <script src="../assets/js/pedido-codigo.js?v=2026122419" defer></script>
-  <script src="../assets/js/sobre.js?v=2026122419" defer></script>
-  <script src="../assets/js/api.js?v=2026122419" defer></script>
-  <script src="../assets/js/admin-graficas.js?v=2026122419" defer></script>
-  <script src="../assets/js/pago.js?v=2026122419" defer></script>
-  <script src="../assets/js/admin-pagos.js?v=2026122419" defer></script>
-  <script src="../assets/js/admin-panel.js?v=2026122419" defer></script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=2026122420">
+  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122420">
+  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122420">
+  <script src="../assets/js/mantenimiento.js?v=2026122420"></script>
+  <script src="../assets/js/seguridad.js?v=2026122420"></script>
+  <script src="../assets/js/config.js?v=2026122420" defer></script>
+  <script src="../assets/js/main.js?v=2026122420" defer></script>
+  <script src="../assets/js/pedido-codigo.js?v=2026122420" defer></script>
+  <script src="../assets/js/sobre.js?v=2026122420" defer></script>
+  <script src="../assets/js/api.js?v=2026122420" defer></script>
+  <script src="../assets/js/admin-graficas.js?v=2026122420" defer></script>
+  <script src="../assets/js/pago.js?v=2026122420" defer></script>
+  <script src="../assets/js/admin-pagos.js?v=2026122420" defer></script>
+  <script src="../assets/js/admin-panel.js?v=2026122420" defer></script>
 </head>
 <body class="pagina-panel">
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -125,6 +125,7 @@
         <div class="campo" id="equipo-campo-cargo"><label for="equipo-cargo">Cargo</label><input type="text" id="equipo-cargo" maxlength="40" list="cargos" autocomplete="off" placeholder="Ej.: Administrador"></div>
         <datalist id="cargos"><option value="CEO"></option><option value="Administrador"></option><option value="Producción"></option><option value="Diseño 3D"></option><option value="Despachos"></option><option value="Atención al cliente"></option><option value="Ventas"></option><option value="Contabilidad"></option></datalist>
         <fieldset class="permisos"><legend>¿Qué puede hacer?</legend><div id="equipo-permisos"></div></fieldset>
+        <fieldset class="permisos"><legend>Para entrar</legend><div><label><input type="checkbox" id="equipo-sin-pasos"><span>Sin verificación en dos pasos</span></label></div></fieldset>
         <div class="campo"><label for="equipo-clave">Tu contraseña, para confirmar</label><input type="password" id="equipo-clave" maxlength="128" autocomplete="current-password"></div>
         <p class="mensaje" id="equipo-mensaje" role="alert"></p>
         <div class="botones"><button class="boton" type="submit" id="equipo-guardar">Dar acceso</button><button class="boton boton--borde" type="button" id="equipo-cancelar" hidden>Cancelar</button></div>

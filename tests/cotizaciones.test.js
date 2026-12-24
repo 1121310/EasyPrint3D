@@ -87,3 +87,15 @@ test('QR: un trabajador lo cambia solo si el dueño se lo permitió, con la cont
   assert.equal((await g(CLAVE)).status, 401); assert.equal((await g('Otra-Clave-Larga-77')).status, 200);
   const r = (await jefe.pedir('GET', '/api/admin/pagos')).j.cobro; assert.equal(r.por, 'Wil Mora'); assert.equal(r.yo, false);
 });
+test('dos pasos: el dueño puede dispensar a un trabajador, menos para el QR y las contraseñas', async () => {
+  const w = navegador(), g = (permisos, sinDosPasos, n = jefe) => n.pedir('POST', '/api/admin/equipo/guardar', { correo: 'xime@correo.co', permisos, sinDosPasos, clave: CLAVE });
+  await w.pedir('POST', '/api/registro', { nombre: 'Xime Paz', correo: 'xime@correo.co', clave: CLAVE, acepta: true });
+  assert.equal((await g(['pedidos'], false)).status, 200); assert.equal((await w.pedir('GET', '/api/admin/pedidos')).j.necesitaDosPasos, true);
+  assert.equal((await g(['cobro', 'claves'], true)).status, 200);
+  for (const u of ['/api/admin/pedidos', '/api/admin/pagos', '/api/equipo/buzon']) assert.equal((await w.pedir('GET', u)).status, 200, u);
+  const r = await w.pedir('POST', '/api/admin/usuario/restablecer', { id: 'x' }); assert.equal(r.status, 403); assert.ok(!r.j.necesitaDosPasos);
+  assert.equal((await w.pedir('POST', '/api/admin/cobro/guardar', { llave: '@ladron', titular: 'Otro', clave: CLAVE })).status, 403);
+  assert.equal((await g(['pedidos'], true, w)).status, 403, 'nadie se dispensa solo');
+  await g(['pedidos'], false); assert.equal((await w.pedir('GET', '/api/admin/pedidos')).status, 403, 'se retira al instante');
+  const d = srv.db.datos.usuarios.jefe, t = d.totp; d.sinDosPasos = true; d.totp = null; assert.equal((await jefe.pedir('GET', '/api/admin/pedidos')).status, 403, 'el dueño siempre los necesita'); d.totp = t; delete d.sinDosPasos;
+});

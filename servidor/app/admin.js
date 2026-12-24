@@ -89,6 +89,7 @@ Listo. Contraseña de todas las cuentas de prueba:  ${clave}
   trabajador1@easyprint.test   trabajador, ve pedidos y pagos
   trabajador2@easyprint.test   trabajador, solo mensajes
 
+Los trabajadores de prueba entran sin verificación en dos pasos.
 Para dejarlas como nuevas, corre este mismo comando. Antes de abrir al público: borrar-pruebas`);
   } else if (orden === 'borrar-pruebas') {
     const T = require('./pruebas'), h = T.buscar(db);

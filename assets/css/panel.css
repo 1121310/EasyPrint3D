@@ -99,3 +99,4 @@
 @media (max-width: 900px) { .revision { grid-template-columns: minmax(0, 1fr); } .cobro__listo { justify-items: start; } }
 #cotizado p { white-space: pre-line; overflow-wrap: anywhere; } #cotizado p:empty { display: none; } #cotizado p + p { margin-top: .7rem; } #cotizado .boton { margin-top: .9rem; white-space: normal; overflow-wrap: anywhere; } #cotizado .boton:disabled { opacity: .6; } .cobro__suelto { color: var(--gris); max-width: 24rem; overflow-wrap: anywhere; }
 .revision__foto:disabled { cursor: default; height: 120px; padding: 0 1rem; }
+.equipo__sin { color: var(--error); font-weight: 600; }
