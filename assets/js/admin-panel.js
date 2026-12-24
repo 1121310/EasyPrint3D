@@ -27,7 +27,7 @@
     clave_restablecida: 'puso una contraseña nueva', admin_creado_en_la_pi: 'quedó como administrador (desde la Raspberry)', clave_admin_en_la_pi: 'cambió su contraseña (desde la Raspberry)',
     dos_pasos_quitado_en_la_pi: 'quitó la verificación en dos pasos (desde la Raspberry)',
     admin_pedido_eliminado: 'eliminó el pedido', admin_pedido_restaurado: 'restauró el pedido', admin_ajustes: 'cambió los intentos de contraseña', aviso_intentos: 'recibió un aviso por contraseñas erradas',
-    equipo_archivo_borrado: 'eliminó del chat un archivo que envió', equipo_agregado: 'sumó al equipo a', equipo_permisos: 'cambió los permisos de', equipo_quitado: 'quitó del equipo a' };
+    equipo_archivo_borrado: 'eliminó del chat un archivo que envió', equipo_agregado: 'sumó al equipo a', equipo_permisos: 'cambió los permisos de', equipo_quitado: 'quitó del equipo a', equipo_cargo: 'cambió el cargo de' };
   var TZ = 'America/Bogota';
   var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', timeZone: TZ });
   var fechaDia = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
@@ -103,7 +103,7 @@
     if (id === 'equipo') cargarEquipo();
     if (id === 'servidor') cargarServidor();
   }
-  tabs.forEach(function (t) { $('tab-' + t).addEventListener('click', function () { aviso(''); pestana(t); }); });
+  tabs.forEach(function (t) { $('tab-' + t).addEventListener('click', function () { aviso(''); if (t === 'mensajes') $('charla').setAttribute('data-vista', 'lista'); pestana(t); }); });
   $('pestanas').addEventListener('keydown', function (e) {
     var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!d) return;
@@ -361,29 +361,62 @@
   });
 
   // ---------- Mensajes internos ----------
-  var atrasado = 0, canal = 'todos', hilo = [], hayMas = false, canales = [];
+  var atrasado = 0, canal = 'todos', hilo = [], hayMas = false, canales = [], modo = 'chats';
   function cargarBuzon() {
     return A.get('equipo/buzon').then(function (r) {
       // La conversación con el mensaje más nuevo va de primera. Se usa el número de llegada: no falla aunque el reloj cambie
       canales = r.conversaciones.sort(function (a, b) { return (b.ultimo ? b.ultimo.n : 0) - (a.ultimo ? a.ultimo.n : 0); }); miId = r.yo || ''; gente = r.gente || {};
-      var c0 = $('mi-cara'); c0.textContent = ''; c0.appendChild(cara(miId, yo.nombre)); $('mi-nombre').textContent = yo.nombre.split(' ')[0];
+      var c0 = $('mi-cara'); c0.textContent = ''; c0.appendChild(cara(miId, yo.nombre)); $('mi-nombre').textContent = yo.nombre.split(' ')[0]; $('mi-cargo').textContent = cargo(miId);
       if (r.archivos) { espacio = r.archivos; $('charla-espacio').textContent = dueno() ? 'Archivos: ' + peso(espacio.usado) + ' de ' + peso(espacio.usado + espacio.cupo) : ''; }
       var nuevos = canales.reduce(function (s, c) { return s + c.nuevos; }, 0);
       $('ind-mensajes').textContent = nuevos; $('ind-mensajes').hidden = !nuevos;
       $('mensajes-bajada').textContent = !r.integro ? 'Atención: alguien alteró el archivo de mensajes. Los anteriores al daño siguen bien.' : '';
-      var ul = $('canales'); ul.textContent = '';
-      canales.forEach(function (c) {
-        var li = el('li'), b = el('button', { type: 'button', 'aria-current': String(c.id === canal) });
-        b.appendChild(c.id === 'todos' ? el('span', { 'class': 'cara cara--todos', 'aria-hidden': 'true' }, String(Object.keys(gente).length)) : cara(c.cara || c.id, c.nombre));
-        b.appendChild(el('strong', null, c.nombre + (c.salio ? ' (ya no está)' : '')));
-        b.appendChild(el('span', null, c.ultimo ? c.ultimo.nombre.split(' ')[0] + ': ' + c.ultimo.texto : 'Sin mensajes'));
-        if (c.ultimo) { var cu = new Date(c.ultimo.fecha), dd = dias(c.ultimo.fecha); b.appendChild(el('time', null, dd === 0 ? hora.format(cu) : dd === 1 ? 'Ayer' : fechaMini.format(cu))); }
-        if (c.nuevos) b.appendChild(el('em', null, String(c.nuevos)));
-        b.addEventListener('click', function () { canal = c.id; hilo = []; $('mensaje-error').textContent = ''; abrirMensajes(); });
-        li.appendChild(b); ul.appendChild(li);
-      });
+      pintarCanales();
     }).catch(function (err) { if (err.status !== 404 && err.status !== 426) return fallo(err); atrasado = err.status; $('charla').hidden = true; $('mensajes-bajada').textContent = atrasado === 426 ? 'Recarga la página para ver los mensajes.' : 'Falta actualizar la Raspberry: cd ~/EasyPrint3D && git pull origin main && sudo bash servidor/instalar.sh --solo-app'; });
   }
+  function cargo(id) { return (gente[id] && gente[id].cargo) || ''; }
+  function persona(c) { return c.cara || c.id; }
+  function simple(t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  // Chats: lo hablado, con lo último que llegó de primero. Empresa: todas las personas con su cargo. Buscar mira en las dos
+  function pintarCanales() {
+    var ul = $('canales'), q = simple($('buscar-persona').value.trim()), foco = ul.contains(document.activeElement) && document.activeElement.getAttribute('data-id');
+    var gentes = canales.filter(function (c) { return c.id !== 'todos' && !c.salio && !c.ajena; });
+    ul.textContent = '';
+    $('modo-chats').setAttribute('aria-pressed', String(!q && modo === 'chats')); $('modo-empresa').setAttribute('aria-pressed', String(!q && modo === 'empresa'));
+    function titulo(t) { ul.appendChild(el('li', { 'class': 'charla__grupo' }, t)); }
+    function fila(c, ficha) {
+      var li = el('li'), b = el('button', { type: 'button', 'data-id': c.id, 'aria-current': String(c.id === canal) });
+      b.appendChild(c.id === 'todos' || c.ajena ? el('span', { 'class': 'cara cara--todos', 'aria-hidden': 'true' }, c.ajena ? '2' : String(Object.keys(gente).length)) : cara(persona(c), c.nombre));
+      b.appendChild(el('strong', null, c.nombre + (c.salio ? ' (ya no está)' : '')));
+      b.appendChild(el('span', null, ficha ? cargo(persona(c)) || 'Sin cargo' : c.ultimo ? c.ultimo.nombre.split(' ')[0] + ': ' + c.ultimo.texto : 'Sin mensajes'));
+      if (c.ultimo && !ficha) { var cu = new Date(c.ultimo.fecha), dd = dias(c.ultimo.fecha); b.appendChild(el('time', null, dd === 0 ? hora.format(cu) : dd === 1 ? 'Ayer' : fechaMini.format(cu))); }
+      if (c.nuevos) b.appendChild(el('em', null, String(c.nuevos)));
+      b.addEventListener('click', function () { abrirCanal(c.id); });
+      li.appendChild(b); ul.appendChild(li);
+      if (foco === c.id) b.focus({ preventScroll: true });
+    }
+    if (q) {
+      canales.filter(function (c) { return simple(c.nombre + ' ' + cargo(persona(c))).indexOf(q) >= 0; }).forEach(function (c) { fila(c, gentes.indexOf(c) >= 0); });
+      if (!ul.children.length) titulo('Nadie con ese nombre o cargo');
+    } else if (modo === 'empresa') {
+      var yoLi = el('li'), y = el('div'); y.appendChild(cara(miId, yo.nombre)); y.appendChild(el('strong', null, yo.nombre + ' (tú)')); y.appendChild(el('span', null, cargo(miId) || 'Sin cargo')); yoLi.appendChild(y);
+      if (dueno()) ul.appendChild(yoLi);
+      gentes.sort(function (a, b) { return (b.id === 'dueno') - (a.id === 'dueno') || a.nombre.localeCompare(b.nombre, 'es'); }).forEach(function (c) { fila(c, true); });
+      if (!dueno()) ul.appendChild(yoLi);
+    } else {
+      canales.filter(function (c) { return !c.ajena && (c.ultimo || c.id === 'todos' || c.id === canal); }).forEach(function (c) { fila(c); });
+      var ajenas = canales.filter(function (c) { return c.ajena; });
+      if (ajenas.length) { titulo('Entre trabajadores'); ajenas.forEach(function (c) { fila(c); }); }
+    }
+  }
+  function abrirCanal(id) { canal = id; hilo = []; $('mensaje-error').textContent = ''; $('buscar-persona').value = ''; modo = 'chats'; $('charla').setAttribute('data-vista', 'hilo'); return abrirMensajes(); }
+  $('buscar-persona').addEventListener('input', pintarCanales);
+  $('buscar-persona').addEventListener('keydown', function (e) { var b = $('canales').querySelector('button'); if (e.key === 'Enter' && this.value.trim() && b) { e.preventDefault(); b.click(); } });
+  ['chats', 'empresa'].forEach(function (m) { $('modo-' + m).addEventListener('click', function () { modo = m; $('buscar-persona').value = ''; pintarCanales(); $('canales').scrollTop = 0; }); });
+  // En el celular se ve la lista o la conversación, no las dos: mientras se ve la lista, nada queda como leído
+  var chica = matchMedia('(max-width: 900px)');
+  function enLista() { return chica.matches && $('charla').getAttribute('data-vista') !== 'hilo'; }
+  $('charla-volver').addEventListener('click', function () { $('charla').setAttribute('data-vista', 'lista'); cargarBuzon(); });
   // Foto de la persona o sus iniciales, siempre del mismo color
   var miId = '', gente = {}, caras = {}, TONOS = ['#FFC21A', '#9ED8B4', '#A9CBFF', '#FFB8A3', '#DCC2FF', '#A5E0DD'];
   function cara(id, nombre) {
@@ -396,11 +429,11 @@
   function pintarHilo(abajo) {
     var caja = $('hilo-mensajes'), c = canales.filter(function (x) { return x.id === canal; })[0], dia = '', antes = null;
     var pegado = abajo || caja.scrollHeight - caja.scrollTop - caja.clientHeight < 60;
-    paisaje(); $('charla-titulo').textContent = c ? c.nombre : '';
+    paisaje(); $('charla-titulo').textContent = c ? c.nombre : ''; $('charla-cargo').textContent = !c || c.id === 'todos' ? '' : c.ajena ? 'Solo lectura' : cargo(persona(c));
     var cs = $('charla-caras'); cs.textContent = '';
     if (canal === 'todos') Object.keys(gente).slice(0, 6).forEach(function (id) { cs.appendChild(cara(id, gente[id].nombre)); });
-    else if (c) cs.appendChild(cara(c.cara || c.id, c.nombre));
-    $('form-mensaje').hidden = !!(c && c.salio);
+    else if (c) (c.personas || [{ id: persona(c), nombre: c.nombre }]).forEach(function (x) { cs.appendChild(cara(x.id, x.nombre)); });
+    $('form-mensaje').hidden = !!(c && (c.salio || c.ajena));
     caja.textContent = '';
     if (hayMas) { var m = el('button', { type: 'button', 'class': 'enlace-boton charla__mas' }, 'Ver anteriores'); m.addEventListener('click', function () { traer(hilo[0].n); }); caja.appendChild(m); }
     if (!hilo.length) caja.appendChild(el('p', { 'class': 'charla__nada' }, 'Sin mensajes'));
@@ -410,7 +443,7 @@
       seguido = !!antes && antes.de === x.de && f - new Date(antes.fecha) < 5 * 60000; antes = x;
       var p = el('div', { 'class': 'msj', 'data-mio': String(x.mio), 'data-seguido': String(seguido) }), g = el('div', { 'class': 'msj__caja' });
       if (!x.mio) p.appendChild(seguido ? el('span', { 'class': 'cara cara--hueco' }) : cara(x.de, x.nombre));
-      if (!x.mio && !seguido) g.appendChild(el('b', null, x.nombre.split(' ')[0]));
+      if (!x.mio && !seguido) { var de = el('b', null, x.nombre.split(' ')[0]); if (canal === 'todos' && cargo(x.de)) de.appendChild(el('span', null, cargo(x.de))); g.appendChild(de); }
       if (x.archivo) g.appendChild(pieza(x));
       if (x.texto) {
         var t = el('p'); // los códigos de pedido se pueden tocar
@@ -436,7 +469,7 @@
       if (r.mensajes.length && nuevos.length) return A.post('equipo/leido', { con: de, n: r.mensajes[r.mensajes.length - 1].n }).then(cargarBuzon);
     }).catch(fallo);
   }
-  function abrirMensajes() { return cargarBuzon().then(function () { if (atrasado) return; hilo = []; pintarHilo(true); return traer(); }); }
+  function abrirMensajes() { return cargarBuzon().then(function () { if (atrasado) return; hilo = []; pintarHilo(true); return enLista() ? null : traer(); }); }
 
   // Fotos y archivos
   var espacio = { max: 500 * 1048576, parte: 4 * 1048576 }, porEnviar = [], piezas = {}, cancelado = false;
@@ -556,7 +589,7 @@
     if (t === 'drop' && !$('form-mensaje').hidden && !$('form-mensaje').querySelector('[type=submit]').disabled) agregarArchivos(e.dataTransfer.files);
   }); });
 
-  function refrescarHilo() { if (atrasado) return Promise.resolve(); return traer().then(cargarBuzon); }
+  function refrescarHilo() { if (atrasado) return Promise.resolve(); if (enLista()) return cargarBuzon(); return traer().then(cargarBuzon); }
   $('form-mensaje').addEventListener('submit', function (e) {
     e.preventDefault();
     var i = $('mensaje-texto'), b = this.querySelector('[type=submit]'), t = i.value.trim();
@@ -584,20 +617,33 @@
     $('form-equipo').reset(); $('equipo-mensaje').textContent = '';
     $('equipo-form-titulo').textContent = p ? 'Permisos de ' + p.nombre : 'Dar acceso a alguien';
     $('equipo-correo').value = p ? p.correo : ''; $('equipo-correo').readOnly = !!p;
-    $('equipo-guardar').textContent = p ? 'Guardar permisos' : 'Dar acceso'; $('equipo-cancelar').hidden = !p;
+    $('equipo-guardar').textContent = p ? 'Guardar permisos' : 'Dar acceso'; $('equipo-cancelar').hidden = !p; $('equipo-campo-cargo').hidden = !!p; // el de quien ya está se cambia en su tarjeta
     if (p) Array.prototype.forEach.call($('equipo-permisos').querySelectorAll('input'), function (i) { i.checked = p.permisos.indexOf(i.value) >= 0; });
+  }
+  // El cargo se guarda solo al salir del campo o con Enter
+  function campoCargo(p) {
+    var c = el('div', { 'class': 'campo equipo__cargo' }), i = el('input', { type: 'text', id: 'cargo-' + p.id, maxlength: '40', list: 'cargos', autocomplete: 'off', placeholder: 'Sin cargo' }), ok = el('span', { 'class': 'campo__pista', role: 'status' });
+    i.value = p.cargo || '';
+    i.addEventListener('change', function () {
+      A.post('admin/equipo/cargo', { id: p.id, cargo: i.value }).then(function (r) { i.value = r.cargo; ok.textContent = 'Guardado'; setTimeout(function () { ok.textContent = ''; }, 2500); return cargarBuzon(); })
+        .catch(function (err) { if (err.status === 401) return fallo(err); ok.textContent = err.status === 404 && !(err.datos && err.datos.error) ? 'Falta actualizar la Raspberry.' : err.message; });
+    });
+    i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+    c.appendChild(el('label', { 'for': 'cargo-' + p.id }, 'Cargo')); c.appendChild(i); c.appendChild(ok); return c;
   }
   function cargarEquipo() {
     return A.get('admin/equipo').then(function (r) {
       $('equipo-titulo').textContent = !r.equipo.length ? 'Trabajas solo por ahora' : r.equipo.length === 1 ? '1 persona en tu equipo' : r.equipo.length + ' personas en tu equipo';
       var ul = $('lista-equipo'); ul.textContent = '';
+      if (r.dueno) { var mio = el('li', { 'class': 'grupo' }); mio.appendChild(el('h2', null, r.dueno.nombre + ' (tú)')); mio.appendChild(el('p', { 'class': 'grupo__ayuda' }, r.dueno.correo)); mio.appendChild(campoCargo(r.dueno)); ul.appendChild(mio); }
       r.equipo.forEach(function (p) {
         var li = el('li', { 'class': 'grupo' }), h = el('h2', null, p.nombre), acc = el('div', { 'class': 'botones' });
         li.appendChild(h); li.appendChild(el('p', { 'class': 'grupo__ayuda' }, p.correo));
         li.appendChild(el('p', { 'class': 'equipo__estado', 'data-ok': String(p.dosPasos && !p.bloqueado) }, p.bloqueado ? 'Bloqueada. No puede entrar' : !p.dosPasos ? 'Falta activar la verificación en dos pasos' : p.conectado ? 'En línea' : (p.ultimoAcceso ? 'Entró ' + hace(p.ultimoAcceso) : 'No ha entrado')));
         li.appendChild(el('p', null, p.permisos.map(function (k) { return TEXTOS[k]; }).join(', ') || 'Solo mensajes'));
+        li.appendChild(campoCargo(p));
         [['Cambiar permisos', function () { formEquipo(p); $('form-equipo').scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' }); $('equipo-clave').focus({ preventScroll: true }); }],
-          ['Escribirle', function () { canal = p.id; pestana('mensajes'); }],
+          ['Escribirle', function () { canal = p.id; $('charla').setAttribute('data-vista', 'hilo'); pestana('mensajes'); }],
           ['Quitar del equipo', function (b) {
             if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = '¿Seguro? Toca otra vez'; setTimeout(function () { b.removeAttribute('data-seguro'); b.textContent = 'Quitar del equipo'; }, 4000); return; }
             A.post('admin/equipo/quitar', { id: p.id }).then(function () { aviso(p.nombre + ' ya no tiene acceso.'); formEquipo(null); return cargarEquipo(); }).catch(fallo);
@@ -611,7 +657,7 @@
     e.preventDefault();
     var b = $('equipo-guardar'), permisos = Array.prototype.filter.call($('equipo-permisos').querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
     b.disabled = true; $('equipo-mensaje').textContent = '';
-    A.post('admin/equipo/guardar', { correo: $('equipo-correo').value, permisos: permisos, clave: $('equipo-clave').value }).then(function (r) {
+    A.post('admin/equipo/guardar', { correo: $('equipo-correo').value, permisos: permisos, clave: $('equipo-clave').value, cargo: $('equipo-campo-cargo').hidden ? undefined : $('equipo-cargo').value }).then(function (r) {
       formEquipo(null);
       aviso(r.nuevo ? 'Listo. Falta que active la verificación en dos pasos en su cuenta.' : 'Permisos guardados.');
       scrollTo(0, 0);

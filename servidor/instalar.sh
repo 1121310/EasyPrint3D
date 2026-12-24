@@ -93,7 +93,7 @@ if (( SOLO_APP )); then
   for _ in $(seq 1 60); do systemctl is-active --quiet easyprint3d-publicar.service || break; sleep 5; done
   sudo -u ep3d /opt/easyprint3d/publicar.sh --forzar || aviso "La página NO se actualizó. Motivo: sudo grep -E '^not ok|error:' /var/lib/easyprint3d/ultima-prueba.log"
   systemctl start easyprint3d-publicar.timer 2>/dev/null || true
-  sudo -u ep3d /opt/easyprint3d/publicar.sh --estado | head -1
+  sudo -u ep3d /opt/easyprint3d/publicar.sh --estado | sed -n 1p # con head el instalador se cortaba aquí
   echo "Versión en GitHub: $(git -C "$AQUI/.." -c safe.directory='*' rev-parse --short=12 HEAD)"
   paso "Listo"
   echo "Si aún no tienes tu cuenta de administrador: sudo bash $AQUI/admin.sh crear-admin"
