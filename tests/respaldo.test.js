@@ -1,5 +1,6 @@
 // Copias en discos USB: cifradas, comprobadas y recuperables solo con la frase
 'use strict';
+process.env.EP3D_RESERVA = '0'; // en la Raspberry la carpeta temporal es pequeña
 process.env.EP3D_SCRYPT_N = '1024';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const R = require('../servidor/app/respaldo');

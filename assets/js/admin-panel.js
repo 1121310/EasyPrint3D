@@ -78,12 +78,8 @@
       if (cambio) { x.n.classList.remove('cambio'); void x.n.offsetWidth; x.n.classList.add('cambio'); }
     });
   }
-  // Hora de Bogotá
-  (function () {
-    var f = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZone: TZ });
-    function poner() { $('reloj').textContent = claveDia.format(new Date()) + ' ' + f.format(new Date()); }
-    poner(); setInterval(function () { if (!document.hidden) poner(); }, 1000);
-  })();
+  // El paisaje cambia con la hora
+  paisaje(); setInterval(paisaje, 60000);
 
   // ---------- Pestañas ----------
   var tabs = ['pedidos', 'mensajes', 'estadisticas', 'clientes', 'equipo', 'auditoria', 'servidor'];
@@ -386,14 +382,14 @@
     }).catch(function (err) { if (err.status !== 404 && err.status !== 426) return fallo(err); atrasado = err.status; $('charla').hidden = true; $('mensajes-bajada').textContent = atrasado === 426 ? 'Recarga la página para ver los mensajes.' : 'Falta actualizar la Raspberry: cd ~/EasyPrint3D && git pull origin main && sudo bash servidor/instalar.sh --solo-app'; });
   }
   // Foto de la persona o sus iniciales, siempre del mismo color
-  var miId = '', gente = {}, caras = {}, TONOS = ['#FFC21A', '#62E08C', '#7FB8FF', '#FF9E80', '#D7A6FF', '#7FE3E0'];
+  var miId = '', gente = {}, caras = {}, TONOS = ['#FFC21A', '#9ED8B4', '#A9CBFF', '#FFB8A3', '#DCC2FF', '#A5E0DD'];
   function cara(id, nombre) {
     var c = el('span', { 'class': 'cara', 'aria-hidden': 'true' }), p = nombre.split(' '), t = 0, i;
     if (gente[id] && gente[id].foto) { var im = el('img', { alt: '' }), v = id + gente[id].foto; c.appendChild(im); (caras[v] = caras[v] || A.get('equipo/foto?id=' + encodeURIComponent(id)).then(function (b) { return URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); })).then(function (u) { im.src = u; }, function () { delete caras[v]; }); return c; }
     for (i = 0; i < nombre.length; i++) t = (t * 31 + nombre.charCodeAt(i)) % 997;
     c.style.background = TONOS[t % TONOS.length]; c.textContent = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); return c;
   }
-  function paisaje() { var d = new Date(), h = d.getHours() + d.getMinutes() / 60; $('charla-portada').setAttribute('data-imagen', [[5, 'tatacoa'], [8, 'cerros'], [16, 'cocora'], [18.5, 'caribe'], [20, 'sierra'], [24, 'ciudad']].filter(function (p) { return h < p[0]; })[0][1]); }
+  function paisaje() { var d = new Date(), h = d.getHours() + d.getMinutes() / 60; var i = [[5, 'tatacoa'], [8, 'cerros'], [16, 'cocora'], [18.5, 'caribe'], [20, 'sierra'], [24, 'ciudad']].filter(function (p) { return h < p[0]; })[0][1]; $('charla-portada').setAttribute('data-imagen', i); $('panel-portada').setAttribute('data-imagen', i); }
   function pintarHilo(abajo) {
     var caja = $('hilo-mensajes'), c = canales.filter(function (x) { return x.id === canal; })[0], dia = '', antes = null;
     var pegado = abajo || caja.scrollHeight - caja.scrollTop - caja.clientHeight < 60;
@@ -767,7 +763,6 @@
     if (!yo.dosPasos) { location.replace('../mi-cuenta.html#seguridad'); return; }
     var h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: TZ }).format(new Date()));
     $('saludo').textContent = (h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') + ', ' + yo.nombre.split(' ')[0];
-    $('quien-soy').textContent = yo.nombre.split(' ')[0].toLowerCase().normalize('NFD').replace(/[^a-z]/g, '') || 'easyprint';
     tabs.forEach(function (t) { $('tab-' + t).hidden = !permitida(t); });
     if (!dueno()) $('form-ajustes').hidden = true;
     if (!puede('pedidos')) pestana('mensajes');

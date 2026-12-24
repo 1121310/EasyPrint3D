@@ -19,6 +19,7 @@ const DATOS = process.env.EP3D_DATOS || '/var/lib/easyprint3d-web';
 const UNIDADES = process.env.EP3D_UNIDADES || '/mnt/easyprint';
 const LIMPIOS = process.env.EP3D_LIMPIOS || '/srv/adjuntos/limpios';
 const LLAVE = process.env.EP3D_LLAVE_RESPALDO || '/etc/easyprint3d-respaldo/llave.json';
+const RESERVA = Number(process.env.EP3D_RESERVA ?? 300e6); // espacio que nunca se llena
 const MARCA = 'EP3D-RESPALDO-1\n';
 const DIARIAS = 60;                   // además la primera de cada mes, por un año (así lo dice «Tus datos»)
 const MAX_ARCHIVO = 200 * 1024 * 1024;
@@ -114,7 +115,7 @@ function copiarEn(unidad, cfg, { datos = DATOS, limpios = LIMPIOS, ahora = new D
 }
 
 // Fotos y archivos del equipo: se copian tal cual (cifrados con la llave que viaja en la copia diaria)
-function copiarEquipo(de, a, reserva = 300e6) {
+function copiarEquipo(de, a, reserva = RESERVA) {
   let hay = 0, sinEspacio = 0;
   if (!fs.existsSync(de)) return { hay, sinEspacio };
   fs.mkdirSync(a, { recursive: true, mode: 0o700 });
@@ -146,7 +147,7 @@ function restaurar(archivo, dir, frase) {
     const p = dentro(dir, n); fs.mkdirSync(path.dirname(p), { recursive: true, mode: 0o700 }); fs.writeFileSync(p, Buffer.from(c, 'base64'), { mode: 0o600, flag: 'wx' });
   }
   const eq = path.join(path.dirname(archivo), '..', 'equipo');
-  if (fs.existsSync(eq)) copiarEquipo(eq, path.join(dir, 'archivos'), 1e9);
+  if (fs.existsSync(eq)) copiarEquipo(eq, path.join(dir, 'archivos'));
   return { fecha: r.fecha, archivos: Object.keys(r.archivos).length };
 }
 function sacarArchivos(carpeta, dir, frase) {

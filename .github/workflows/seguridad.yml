@@ -22,3 +22,7 @@ jobs:
           node-version: '22'
       - name: Auditoría de seguridad, validaciones y cotizador
         run: node --test tests/*.test.js
+      - name: Lo mismo en condiciones de la Raspberry (carpeta temporal pequeña)
+        run: |
+          sudo mkdir -p /mnt/pi && sudo mount -t tmpfs -o size=350m,mode=1777 tmpfs /mnt/pi
+          TMPDIR=/mnt/pi taskset -c 0 node --test tests/*.test.js
