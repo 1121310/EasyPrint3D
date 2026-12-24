@@ -7,7 +7,7 @@
 
   var usuario = null;
   var PASOS = {
-    recibido: ['Cotización recibida', 'Revisamos tu archivo y te escribimos con el valor final.'],
+    recibido: ['Cotización recibida', 'Estamos revisando tu archivo. Aquí te aparecerá el valor final para pagar.'],
     confirmado: ['Pago confirmado', 'Tu pieza entró a la fila de impresión.'],
     impresion: ['En impresión', 'La impresora está construyendo tu pieza capa por capa.'],
     calidad: ['Control de calidad', 'Retiramos soportes, aplicamos el acabado y verificamos medidas.'],
@@ -62,8 +62,11 @@
     cabeza.appendChild(el('p', { 'class': 'pedido__codigo' }, p.codigo));
     cabeza.appendChild(el('span', { 'class': 'pedido__fecha' }, 'Desde el ' + fechaBogota.format(new Date(p.creado))));
     cuerpo.appendChild(cabeza);
-    cuerpo.appendChild(el('h2', { 'class': 'pedido__titulo' }, (PASOS[p.estado] || PASOS.recibido)[0]));
-    cuerpo.appendChild(el('p', { 'class': 'pedido__texto' }, (PASOS[p.estado] || PASOS.recibido)[1]));
+    var cobro = p.estado === 'recibido' && p.pago, dice = !cobro ? PASOS[p.estado] || PASOS.recibido
+      : cobro.estado === 'avisado' ? ['Estamos revisando tu pago', 'Recibimos tu comprobante. Aquí verás cuando lo confirmemos.'] : ['Tu pieza cuesta ' + window.EPPago.pesos(cobro.valor), 'Ya revisamos tu archivo. Escanea el QR desde la app de tu banco o copia la llave.'];
+    cuerpo.appendChild(el('h2', { 'class': 'pedido__titulo' }, dice[0]));
+    cuerpo.appendChild(el('p', { 'class': 'pedido__texto' }, dice[1]));
+    if (cobro && cobro.estado !== 'avisado') cuerpo.appendChild(window.EPPago.tarjeta(p, cargarPedidos));
 
     if (!cancelado) {
       var fechas = {};
@@ -122,6 +125,9 @@
       $('cuenta-entregados').textContent = c.entregados;
     }).catch(fallo);
   }
+
+  // Al volver a la página (por ejemplo, desde la app del banco) se mira si algo cambió, sin tocar un comprobante a medias
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && usuario && !document.querySelector('.pago__form')) cargarPedidos(); });
 
   $('form-vincular').addEventListener('submit', function (e) {
     e.preventDefault();

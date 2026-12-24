@@ -65,7 +65,9 @@ test('equipo: exige dos pasos y respeta cada permiso', async () => {
   let r = await beto.pedir('GET', '/api/admin/pedidos'); assert.equal(r.status, 403); assert.equal(r.j.necesitaDosPasos, true);
   await dosPasos(beto);
   assert.equal((await beto.pedir('GET', '/api/admin/pedidos')).status, 200);
-  assert.equal((await beto.pedir('POST', '/api/admin/pedido', { codigo: COD, estado: 'confirmado' })).status, 200);
+  assert.equal((await beto.pedir('POST', '/api/admin/pedido', { codigo: COD, estado: 'confirmado' })).status, 403, 'confirmar un pago pide su propio permiso');
+  assert.equal((await jefe.pedir('POST', '/api/admin/pedido', { codigo: COD, estado: 'confirmado' })).status, 200);
+  assert.equal((await beto.pedir('POST', '/api/admin/pedido', { codigo: COD, estado: 'impresion' })).status, 200);
   for (const [m, u, c] of [['GET', '/api/admin/usuarios'], ['GET', '/api/admin/estadisticas'], ['GET', '/api/admin/servidor'], ['GET', '/api/admin/auditoria'], ['GET', '/api/admin/eliminados'], ['POST', '/api/admin/pedido/eliminar', { codigo: COD, motivo: 'prueba' }], ['POST', '/api/admin/usuario/restablecer', { id: 'x' }], ['POST', '/api/admin/usuario/bloquear', { id: 'x' }],
     ['GET', '/api/admin/equipo'], ['POST', '/api/admin/equipo/guardar', { correo: 'beto@correo.co', permisos: ['servidor'], clave: CLAVE }], ['POST', '/api/admin/equipo/quitar', { id: 'x' }], ['GET', '/api/admin/ajustes'], ['POST', '/api/admin/ajustes', { intentos: 15, minutos: 5, avisarDesde: 2 }]])
     assert.equal((await beto.pedir(m, u, c)).status, 403, m + ' ' + u);

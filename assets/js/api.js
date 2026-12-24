@@ -39,7 +39,7 @@
     });
   }
 
-  // ---------- Sobre cerrado (solo en el panel, que carga sobre.js) ----------
+  // ---------- Sobre cerrado (en el panel y al pagar: las páginas que cargan sobre.js) ----------
   // Todo lo del panel y los mensajes viaja cifrado hasta la Raspberry: Cloudflare no lo puede leer.
   var B = window.EP3DSobre, canal = null, sinSobre = false, miHuella = '';
   function guardada() { try { return localStorage.getItem('ep3d-huella') || ''; } catch (e) { return ''; } }
@@ -78,7 +78,7 @@
   function enviar(metodo, ruta, cuerpo, opciones) {
     var binario = !!(opciones && opciones.binario);
     if (B && sinSobre && /^equipo\//.test(ruta)) return Promise.reject(error('Falta actualizar la Raspberry.', 404)); // los mensajes nunca van abiertos
-    if (!B || sinSobre || !/^(admin|equipo)\//.test(ruta)) return pedir(metodo, ruta, cuerpo, opciones);
+    if (!B || sinSobre || !/^(admin|equipo|pago)\//.test(ruta)) return pedir(metodo, ruta, cuerpo, opciones);
     return cerrado(metodo, ruta, cuerpo, binario).catch(function (e) {
       // Raspberry con el programa anterior: lo de siempre sigue funcionando, los mensajes no
       if (canal || guardada() || e.status !== 404 || !/^admin\//.test(ruta)) throw e;

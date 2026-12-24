@@ -11,6 +11,7 @@ const { Almacen } = require('./almacen');
 const { Estadisticas, diaDe } = require('./estadisticas');
 const { Sistema } = require('./sistema');
 const { Mensajes } = require('./mensajes');
+const pagosDe = require('./pagos');
 const { Sobres, nuevaIdentidad } = require('./sobre');
 const { Archivos, PARTE, MAX, PROGRAMAS, imagen } = require('./archivos');
 const fs = require('node:fs');
@@ -25,7 +26,7 @@ const MAX_CUERPO = 8 * 1024;
 const MAX_PEDIDOS_CLIENTE = 50;
 const MAX_DIRECCIONES = 6;
 // Lo que el dueño puede permitirle a cada trabajador. Lo que no está aquí (equipo, permisos, límites) es solo del dueño.
-const PERMISOS = ['pedidos', 'eliminar', 'clientes', 'claves', 'visitas', 'actividad', 'servidor'];
+const PERMISOS = ['pedidos', 'pagos', 'eliminar', 'clientes', 'claves', 'visitas', 'actividad', 'servidor'];
 const MAX_EQUIPO = 20;
 // Lo que el administrador puede cambiar desde el panel: [valor inicial, mínimo, máximo].
 // Los topes evitan que un descuido deje la puerta abierta (o cerrada para todos).
@@ -197,7 +198,7 @@ function crearServidor(opciones = {}) {
 
   function vistaPedido(p, completo) {
     const v = { codigo: p.codigo, estado: p.estado, historial: p.historial, guia: p.guia || '',
-      transportadora: p.transportadora || '', nota: p.nota || '', resumen: p.resumen || '', creado: p.creado };
+      transportadora: p.transportadora || '', nota: p.nota || '', resumen: p.resumen || '', creado: p.creado, pago: pagos.vista(p, completo) };
     if (completo) {
       const u = p.usuario && D.usuarios[p.usuario];
       v.cliente = u ? { nombre: u.nombre, correo: u.correo, telefono: u.telefono || '', direccion: favoritaDe(u) } : null;
@@ -430,7 +431,7 @@ function crearServidor(opciones = {}) {
     if (!(await comprobarClaveDe(ses.u, cuerpo.clave))) falla(401, 'La contraseña no es correcta.', { campo: 'clave' });
     if (ses.u.rol === 'admin') falla(403, 'La cuenta de administrador no se borra desde la página.');
     if (ses.u.rol === 'equipo') falla(403, 'Primero pide que te quiten del equipo.');
-    for (const p of Object.values(D.pedidos)) if (p.usuario === ses.u.id) p.usuario = null; // el pedido se conserva para la contabilidad, sin datos tuyos
+    for (const p of Object.values(D.pedidos)) if (p.usuario === ses.u.id) { pagos.olvidar(p); p.usuario = null; } // el pedido se conserva para la contabilidad, sin datos tuyos
     cerrarSesionesDe(ses.u.id);
     D.avisos = D.avisos.filter((a) => a.usuario !== ses.u.id);
     delete D.usuarios[ses.u.id];
@@ -439,6 +440,8 @@ function crearServidor(opciones = {}) {
     borrarCookie(res);
     return { ok: true };
   });
+
+  const pagos = pagosDe({ ruta, D, db, lim, falla, texto, sinControl, archivos, Bytes, confirmarDueno, vivos, normalizar: Codigo.normalizar, diaDe, ipCorta });
 
   // ---------- Pedidos del cliente ----------
   ruta('GET', '/api/mis-pedidos', { sesion: true }, ({ ses }) => ({
@@ -466,7 +469,7 @@ function crearServidor(opciones = {}) {
     const p = codigo && D.pedidos[codigo];
     if (!p || p.eliminado) falla(404, 'No encontramos ese código.', p ? { sinArchivo: true } : undefined);
     const v = vistaPedido(p);
-    delete v.resumen;
+    delete v.resumen; delete v.pago;
     return { pedido: v };
   });
 
@@ -489,7 +492,7 @@ function crearServidor(opciones = {}) {
 
   ruta('GET', '/api/admin/pedidos', { personal: 'pedidos' }, () => ({
     pedidos: vivos().sort((a, b) => String(b.creado).localeCompare(a.creado)).map((p) => vistaPedido(p, true)),
-    estados: ESTADOS, eliminados: Object.values(D.pedidos).filter((p) => p.eliminado).length
+    estados: ESTADOS, pagos: true, eliminados: Object.values(D.pedidos).filter((p) => p.eliminado).length
   }));
 
   // Eliminar no borra: esconde el pedido y guarda quién, cuándo y por qué. Desde la página no hay forma de borrarlo del todo.
@@ -547,7 +550,9 @@ function crearServidor(opciones = {}) {
     if (cuerpo.estado !== undefined) {
       if (!ESTADOS.includes(cuerpo.estado)) falla(400, 'Estado inválido.', { campo: 'estado' });
       if (cuerpo.estado !== p.estado) {
-        p.estado = cuerpo.estado;
+        // Sacarlo de la cotización es decir que ya pagó
+        if (p.estado === 'recibido' && cuerpo.estado !== 'cancelado' && !puede(ses.u, 'pagos')) falla(403, 'Solo quien revisa los pagos puede confirmar este pedido.', { sinPermiso: true });
+        p.estado = cuerpo.estado; pagos.seguirEstado(p, ses.u.id);
         p.historial.push({ estado: cuerpo.estado, fecha: diaDe(Date.now()) });
       }
     }
@@ -622,7 +627,7 @@ function crearServidor(opciones = {}) {
   function permisosDe(v) {
     if (!Array.isArray(v) || v.some((p) => !PERMISOS.includes(p))) falla(400, 'Permiso desconocido.');
     const p = new Set(v);
-    if (p.has('eliminar')) p.add('pedidos'); // sin ver la lista no se puede eliminar de ella
+    if (p.has('eliminar') || p.has('pagos')) p.add('pedidos'); // sin ver la lista no se puede eliminar de ella
     if (p.has('claves')) p.add('clientes');
     return PERMISOS.filter((x) => p.has(x));
   }
@@ -687,8 +692,9 @@ function crearServidor(opciones = {}) {
     return { ok: true };
   });
 
-  ruta('POST', '/api/sobre/abrir', { personal: true }, ({ ses, cuerpo }) => {
-    if (!lim.permitir('sobre:' + ses.u.id, 40, 10 * MIN)) falla(429, 'Vas muy rápido. Espera unos minutos.');
+  // También lo abren los clientes, para pagar. Adentro, cada ruta revisa sus propios permisos.
+  ruta('POST', '/api/sobre/abrir', { sesion: true }, ({ ses, cuerpo }) => {
+    if (!lim.permitir('sobre:' + ses.u.id, esPersonal(ses.u) ? 40 : 15, 10 * MIN)) falla(429, 'Vas muy rápido. Espera unos minutos.');
     return sobres.abrir(cuerpo.pub, ses.s.csrf) || falla(400, 'No se pudo cerrar la conexión.');
   });
 

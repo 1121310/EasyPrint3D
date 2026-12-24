@@ -9,18 +9,20 @@
   <title>Panel | EasyPrint 3D</title>
   <meta name="theme-color" content="#F8F1E1">
   <link rel="icon" type="image/png" href="../assets/img/favicon.png">
-  <link rel="stylesheet" href="../assets/css/site.css?v=2026122416">
-  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122416">
-  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122416">
-  <script src="../assets/js/mantenimiento.js?v=2026122416"></script>
-  <script src="../assets/js/seguridad.js?v=2026122416"></script>
-  <script src="../assets/js/config.js?v=2026122416" defer></script>
-  <script src="../assets/js/main.js?v=2026122416" defer></script>
-  <script src="../assets/js/pedido-codigo.js?v=2026122416" defer></script>
-  <script src="../assets/js/sobre.js?v=2026122416" defer></script>
-  <script src="../assets/js/api.js?v=2026122416" defer></script>
-  <script src="../assets/js/admin-graficas.js?v=2026122416" defer></script>
-  <script src="../assets/js/admin-panel.js?v=2026122416" defer></script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=2026122417">
+  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122417">
+  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122417">
+  <script src="../assets/js/mantenimiento.js?v=2026122417"></script>
+  <script src="../assets/js/seguridad.js?v=2026122417"></script>
+  <script src="../assets/js/config.js?v=2026122417" defer></script>
+  <script src="../assets/js/main.js?v=2026122417" defer></script>
+  <script src="../assets/js/pedido-codigo.js?v=2026122417" defer></script>
+  <script src="../assets/js/sobre.js?v=2026122417" defer></script>
+  <script src="../assets/js/api.js?v=2026122417" defer></script>
+  <script src="../assets/js/admin-graficas.js?v=2026122417" defer></script>
+  <script src="../assets/js/pago.js?v=2026122417" defer></script>
+  <script src="../assets/js/admin-pagos.js?v=2026122417" defer></script>
+  <script src="../assets/js/admin-panel.js?v=2026122417" defer></script>
 </head>
 <body class="pagina-panel">
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -29,6 +31,7 @@
     <a class="marca" href="../index.html" aria-label="EasyPrint 3D, inicio"><img src="../assets/img/logo.png" alt="" width="28" height="33"><span>EasyPrint 3D</span></a>
     <div class="lateral__tabs" role="tablist" aria-label="Secciones del panel" id="pestanas">
       <button type="button" role="tab" id="tab-pedidos" aria-controls="vista-pedidos" aria-selected="true">Pedidos<span id="ind-pendientes" class="globito" hidden></span></button>
+      <button type="button" role="tab" id="tab-pagos" aria-controls="vista-pagos" aria-selected="false" tabindex="-1">Pagos<span id="ind-pagos" class="globito" hidden></span></button>
       <button type="button" role="tab" id="tab-mensajes" aria-controls="vista-mensajes" aria-selected="false" tabindex="-1">Mensajes<span id="ind-mensajes" class="globito" hidden></span></button>
       <button type="button" role="tab" id="tab-estadisticas" aria-controls="vista-estadisticas" aria-selected="false" tabindex="-1">Visitas</button>
       <button type="button" role="tab" id="tab-clientes" aria-controls="vista-clientes" aria-selected="false" tabindex="-1">Clientes</button>
@@ -64,6 +67,23 @@
       <div id="lista-pedidos"></div>
       <div class="panel__vacio" id="pedidos-vacio" hidden><h2 id="vacio-titulo"></h2><p id="vacio-texto"></p></div>
       <p class="panel__letra" id="caja-eliminados" hidden><button class="enlace-boton" type="button" id="ver-eliminados"></button></p>
+    </section>
+
+    <!-- Pagos -->
+    <section id="vista-pagos" role="tabpanel" aria-labelledby="tab-pagos" hidden>
+      <h1 id="pagos-titulo">Pagos</h1>
+      <p class="panel__bajada" id="pagos-bajada"></p>
+      <div id="pagos-listas"></div>
+      <form class="grupo" id="form-cobro" novalidate hidden>
+        <h2>Tu QR de Bre-B</h2>
+        <p id="cobro-estado"></p>
+        <div class="cobro__qr"><img id="cobro-foto" alt="Tu QR actual" hidden><input class="solo-lectores" type="file" id="cobro-archivo" accept="image/*"><label class="boton boton--borde" for="cobro-archivo" id="cobro-elegir">Elegir imagen</label></div>
+        <div class="campo"><label for="cobro-llave">Llave</label><input type="text" id="cobro-llave" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="campo"><label for="cobro-titular">Nombre que muestra el banco</label><input type="text" id="cobro-titular" maxlength="80" autocomplete="off"></div>
+        <div class="campo"><label for="cobro-clave">Tu contraseña, para confirmar</label><input type="password" id="cobro-clave" maxlength="128" autocomplete="current-password"></div>
+        <p class="mensaje" id="cobro-mensaje" role="alert"></p>
+        <button class="boton" type="submit">Guardar QR</button>
+      </form>
     </section>
 
     <!-- Mensajes -->
