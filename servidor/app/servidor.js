@@ -12,11 +12,13 @@ const { Estadisticas, diaDe } = require('./estadisticas');
 const { Sistema } = require('./sistema');
 const { Mensajes } = require('./mensajes');
 const pagosDe = require('./pagos');
+const cotizacionesDe = require('./cotizaciones');
 const { Sobres, nuevaIdentidad } = require('./sobre');
 const { Archivos, PARTE, MAX, PROGRAMAS, imagen } = require('./archivos');
 const fs = require('node:fs');
 // En la Pi el archivo se copia junto al servidor; en el repositorio está en assets/js
 const Codigo = require(fs.existsSync(path.join(__dirname, 'pedido-codigo.js')) ? './pedido-codigo.js' : '../../assets/js/pedido-codigo.js');
+const Seguridad = require(fs.existsSync(path.join(__dirname, 'seguridad.js')) ? './seguridad.js' : '../../assets/js/seguridad.js'); // las mismas reglas que revisa el navegador
 
 const ESTADOS = Codigo.ESTADOS.concat(['cancelado']);
 const MIN = 60 * 1000;
@@ -26,7 +28,7 @@ const MAX_CUERPO = 8 * 1024;
 const MAX_PEDIDOS_CLIENTE = 50;
 const MAX_DIRECCIONES = 6;
 // Lo que el dueño puede permitirle a cada trabajador. Lo que no está aquí (equipo, permisos, límites) es solo del dueño.
-const PERMISOS = ['pedidos', 'pagos', 'eliminar', 'clientes', 'claves', 'visitas', 'actividad', 'servidor'];
+const PERMISOS = ['pedidos', 'pagos', 'cobro', 'eliminar', 'clientes', 'claves', 'visitas', 'actividad', 'servidor'];
 const MAX_EQUIPO = 20;
 // Lo que el administrador puede cambiar desde el panel: [valor inicial, mínimo, máximo].
 // Los topes evitan que un descuido deje la puerta abierta (o cerrada para todos).
@@ -202,7 +204,7 @@ function crearServidor(opciones = {}) {
     if (completo) {
       const u = p.usuario && D.usuarios[p.usuario];
       v.cliente = u ? { nombre: u.nombre, correo: u.correo, telefono: u.telefono || '', direccion: favoritaDe(u) } : null;
-      v.origen = p.origen;
+      v.origen = p.origen; v.cotizacion = cotizaciones.vista(p);
     }
     return v;
   }
@@ -431,7 +433,7 @@ function crearServidor(opciones = {}) {
     if (!(await comprobarClaveDe(ses.u, cuerpo.clave))) falla(401, 'La contraseña no es correcta.', { campo: 'clave' });
     if (ses.u.rol === 'admin') falla(403, 'La cuenta de administrador no se borra desde la página.');
     if (ses.u.rol === 'equipo') falla(403, 'Primero pide que te quiten del equipo.');
-    for (const p of Object.values(D.pedidos)) if (p.usuario === ses.u.id) { pagos.olvidar(p); p.usuario = null; } // el pedido se conserva para la contabilidad, sin datos tuyos
+    for (const p of Object.values(D.pedidos)) if (p.usuario === ses.u.id) { pagos.olvidar(p); cotizaciones.olvidar(p); p.usuario = null; } // el pedido se conserva para la contabilidad, sin datos tuyos
     cerrarSesionesDe(ses.u.id);
     D.avisos = D.avisos.filter((a) => a.usuario !== ses.u.id);
     delete D.usuarios[ses.u.id];
@@ -442,6 +444,7 @@ function crearServidor(opciones = {}) {
   });
 
   const pagos = pagosDe({ ruta, D, db, lim, falla, texto, sinControl, archivos, Bytes, confirmarDueno, vivos, normalizar: Codigo.normalizar, diaDe, ipCorta });
+  const cotizaciones = cotizacionesDe({ ruta, D, db, lim, falla, texto, sinControl, archivos, Bytes, Seguridad, Codigo, nuevoPedido, pedidosDe, maxPedidos: MAX_PEDIDOS_CLIENTE, ipCorta });
 
   // ---------- Pedidos del cliente ----------
   ruta('GET', '/api/mis-pedidos', { sesion: true }, ({ ses }) => ({
@@ -492,7 +495,7 @@ function crearServidor(opciones = {}) {
 
   ruta('GET', '/api/admin/pedidos', { personal: 'pedidos' }, () => ({
     pedidos: vivos().sort((a, b) => String(b.creado).localeCompare(a.creado)).map((p) => vistaPedido(p, true)),
-    estados: ESTADOS, pagos: true, eliminados: Object.values(D.pedidos).filter((p) => p.eliminado).length
+    estados: ESTADOS, pagos: true, directo: true, eliminados: Object.values(D.pedidos).filter((p) => p.eliminado).length
   }));
 
   // Eliminar no borra: esconde el pedido y guarda quién, cuándo y por qué. Desde la página no hay forma de borrarlo del todo.
@@ -627,6 +630,7 @@ function crearServidor(opciones = {}) {
   function permisosDe(v) {
     if (!Array.isArray(v) || v.some((p) => !PERMISOS.includes(p))) falla(400, 'Permiso desconocido.');
     const p = new Set(v);
+    if (p.has('cobro')) p.add('pagos');
     if (p.has('eliminar') || p.has('pagos')) p.add('pedidos'); // sin ver la lista no se puede eliminar de ella
     if (p.has('claves')) p.add('clientes');
     return PERMISOS.filter((x) => p.has(x));
@@ -922,8 +926,8 @@ function crearServidor(opciones = {}) {
       if (!lim.permitir((esSobre ? 'sobres:' : 'api:') + req.ip, esSobre ? 500 : 120, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
       let cuerpo = {};
       if (req.method === 'POST') {
-        if (!origenConfiable(req, esSobre ? /^application\/octet-stream$/i : undefined)) falla(403, 'Petición rechazada por seguridad.');
-        if (!esSobre) cuerpo = await leerCuerpo(req);
+        if (!origenConfiable(req, esSobre || r.crudo ? /^application\/octet-stream$/i : undefined)) falla(403, 'Petición rechazada por seguridad.');
+        if (!esSobre) cuerpo = r.crudo ? await leerBytes(req, r.antes({ url })) : await leerCuerpo(req);
       }
       const ses = sesionDe(req);
       if (esSobre) return await abrirSobre(req, res, url, ses);

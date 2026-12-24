@@ -372,27 +372,67 @@
       return;
     }
 
-    // Código de pedido: el cliente lo recibe por correo y lo usa en "Ver mi pedido"
+    e.preventDefault();
+    $('enviar').disabled = true;
+    $('enviar').textContent = 'Enviando…';
+    enviar(aviso);
+  });
+
+  // La cotización va directo a nuestro servidor. El correo (FormSubmit) queda solo para la copia de la página en GitHub,
+  // que no tiene servidor.
+  var enCurso = null; // ya se guardó y solo falta el archivo
+  function libre(texto, boton) { $('aviso-envio').setAttribute('data-tipo', 'error'); $('aviso-envio').textContent = texto; $('enviar').disabled = false; $('enviar').textContent = boton || 'Enviar cotización'; }
+  function terminar(codigo) {
+    try { sessionStorage.setItem('ep3d_codigo', codigo); sessionStorage.setItem('ep3d_envio', conSesion ? 'cuenta' : 'invitado'); } catch (err) { /* sin almacenamiento */ }
+    location.href = 'gracias.html';
+  }
+  function subirArchivo(intento) {
+    var f = enCurso.archivo;
+    $('enviar').textContent = 'Subiendo tu archivo…';
+    return window.EP3DApi.subir('cotizacion/archivo?t=' + encodeURIComponent(enCurso.subir), f).then(function () { terminar(enCurso.codigo); }, function (err) {
+      if (intento < 2 && (err.sinServidor || err.status === 429)) return new Promise(function (ok) { setTimeout(ok, 2000 * (intento + 1)); }).then(function () { return subirArchivo(intento + 1); });
+      if (err.status === 404 || err.status === 507 || err.status === 400) enCurso = null; // reintentar no sirve
+      libre('Tu cotización sí nos llegó, pero el archivo no. ' + (enCurso ? 'Toca el botón para subirlo otra vez.' : 'Envíanoslo por Instagram.'), enCurso ? 'Subir el archivo' : null);
+    });
+  }
+  function enviar(aviso) {
+    if (enCurso) { subirArchivo(0); return; }
+    var A = window.EP3DApi, f = $('archivo').files[0] || null;
+    if (!A || /\.github\.io$/i.test(location.hostname)) { porCorreo(); return; }
+    A.post('cotizacion', { nombre: $('nombre').value, telefono: $('telefono').value, email: $('email').value, departamento: selDepto.value, ciudad: $('ciudad').value,
+      direccion: $('direccion').value, mensaje: $('mensaje').value, trampa: $('campo-honey').value, detalle: textoResumen(),
+      resumen: $('cantidad').value + ' en ' + C.materiales[radio('material')].nombre + ', ' + $('color').value.toLowerCase().replace(/ \(.*/, '') + '. Estimado ' + $('total').textContent,
+      archivo: f && { nombre: f.name, tam: f.size } }).then(function (r) {
+      S.registrarEnvio(window.localStorage, Date.now());
+      if (window.EPVisita) window.EPVisita.evento('envio');
+      if (!r.subir) { terminar(r.codigo); return null; }
+      enCurso = { codigo: r.codigo, subir: r.subir, archivo: f };
+      return subirArchivo(0);
+    }).catch(function (err) {
+      if (err.status === 404) { porCorreo(); return; } // servidor con el programa anterior
+      libre(err.sinServidor ? 'No pudimos enviarla. Revisa tu internet e intenta otra vez: tus datos siguen aquí.' : err.message);
+      var c = err.datos && err.datos.campo; if (c && $(c + '-error')) { marcarError(c, err.message); $(c).focus(); }
+    });
+  }
+  function porCorreo() {
     var codigo = window.EPPedido.generar();
     var urlPedido = new URL('pedido.html', location.href).href;
     $('campo-codigo').value = codigo;
     form.querySelector('input[name="_subject"]').value = 'Cotización ' + codigo + ' - ' + $('total').textContent;
     $('campo-autorespuesta').value = 'Recibimos tu cotización. Tu código de pedido es ' + codigo +
       '. Con él puedes ver en qué va tu pedido en ' + urlPedido + ' . Te escribiremos pronto con el valor final.';
-    try { sessionStorage.setItem('ep3d_codigo', codigo); } catch (err) { /* sin almacenamiento */ }
-
+    try { sessionStorage.setItem('ep3d_codigo', codigo); sessionStorage.removeItem('ep3d_envio'); } catch (err) { /* sin almacenamiento */ }
     $('campo-precio').value = $('total').textContent;
     $('campo-detalle').value = S.neutralizarFormula(textoResumen());
     S.registrarEnvio(window.localStorage, Date.now());
-    $('enviar').disabled = true;
-    $('enviar').textContent = 'Enviando…';
     if (window.EPVisita) window.EPVisita.evento('envio');
     // Con la sesión abierta, el pedido queda guardado en "Mi cuenta"
     if (conSesion) {
       window.EP3DApi.post('pedidos/vincular', { codigo: codigo, desdeCotizador: true,
         resumen: 'Estimado ' + $('total').textContent }, { keepalive: true }).catch(function () { /* se puede agregar a mano con el código */ });
     }
-  });
+    form.submit();
+  }
 
   // Con la sesión abierta, los datos de envío llegan escritos
   var conSesion = false;
@@ -425,7 +465,7 @@
   }
 
   // Si la persona vuelve con el botón Atrás, el botón debe funcionar de nuevo
-  window.addEventListener('pageshow', function () { $('enviar').disabled = false; $('enviar').textContent = 'Enviar cotización'; });
+  window.addEventListener('pageshow', function () { enCurso = null; $('enviar').disabled = false; $('enviar').textContent = 'Enviar cotización'; });
 
   recalcular();
 })();

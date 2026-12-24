@@ -28,7 +28,7 @@
     dos_pasos_quitado_en_la_pi: 'quitó la verificación en dos pasos (desde la Raspberry)',
     admin_pedido_eliminado: 'eliminó el pedido', admin_pedido_restaurado: 'restauró el pedido', admin_ajustes: 'cambió los intentos de contraseña', aviso_intentos: 'recibió un aviso por contraseñas erradas',
     equipo_archivo_borrado: 'eliminó del chat un archivo que envió', equipo_agregado: 'sumó al equipo a', equipo_permisos: 'cambió los permisos de', equipo_quitado: 'quitó del equipo a', equipo_cargo: 'cambió el cargo de',
-    admin_cotizacion: 'envió el precio del pedido', pago_avisado: 'dice que pagó el pedido', admin_pago_recibido: 'confirmó el pago del pedido', admin_pago_no_llego: 'avisó que no ha llegado el pago del pedido', cobro_cambiado: 'cambió el QR y la llave de Bre-B' };
+    admin_cotizacion: 'envió el precio del pedido', pago_avisado: 'dice que pagó el pedido', admin_pago_recibido: 'confirmó el pago del pedido', admin_pago_no_llego: 'avisó que no ha llegado el pago del pedido', cobro_cambiado: 'cambió el QR y la llave de Bre-B', cotizacion: 'envió la cotización' };
   var TZ = 'America/Bogota';
   var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', timeZone: TZ });
   var fechaDia = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
@@ -39,7 +39,7 @@
 
   function dias(iso) { return Math.round((Date.parse(claveDia.format(new Date())) - Date.parse(claveDia.format(new Date(iso)))) / 86400000); }
   function hace(iso) { var d = dias(iso); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días'; }
-  function nombre(p) { return p.cliente ? p.cliente.nombre : 'Cliente sin cuenta'; }
+  function nombre(p) { return p.cliente ? p.cliente.nombre : p.cotizacion ? p.cotizacion.nombre : 'Cliente sin cuenta'; }
   function aviso(texto, tipo) { var a = $('aviso'); a.textContent = texto || ''; a.setAttribute('data-tipo', tipo || 'ok'); a.hidden = !texto; }
   function fallo(err) {
     if (err.datos && err.datos.sinSesion) { A.pedirSesion('admin/panel.html'); return; }
@@ -116,7 +116,7 @@
     aviso(''); pestana(n); $('tab-' + n).focus();
   });
 
-  var cobros = window.EPPagosPanel({ dueno: dueno, hace: hace, fallo: fallo, aviso: aviso, cambio: function () { return cargarPedidos(); }, contar: function (n) { $('ind-pagos').textContent = n; $('ind-pagos').hidden = !n; } });
+  var cobros = window.EPPagosPanel({ puedeQr: function () { return puede('cobro'); }, hace: hace, fallo: fallo, aviso: aviso, cambio: function () { return cargarPedidos(); }, contar: function (n) { $('ind-pagos').textContent = n; $('ind-pagos').hidden = !n; } });
 
   // ---------- Pedidos ----------
   // Atrasado: lleva más de un día esperándote a ti, no al cliente
@@ -291,15 +291,27 @@
       $('pedido-resumen').value = p.resumen || '';
       $('pedido-nota').value = p.nota || '';
     }
-    var c = p && p.cliente, d = c && c.direccion;
+    var z = p && p.cotizacion, c = p && (p.cliente || (z && { nombre: z.nombre, telefono: z.telefono })), d = c && c.direccion;
+    if (z) { d = z.departamento === 'Recoger en Bogotá' ? null : { direccion: z.direccion, indicaciones: '', ciudad: z.ciudad, departamento: z.departamento }; c = { nombre: z.nombre, telefono: z.telefono }; } // manda la dirección que escribió en este pedido
+    $('cotizado').hidden = !z;
+    if (z) {
+      $('cotizado-texto').textContent = z.detalle.split('\n').slice(1).join('\n'); $('cotizado-mensaje').textContent = z.mensaje || ''; $('cotizado-contacto').textContent = [z.telefono, z.email].join('\n');
+      var bz = $('cotizado-bajar'); bz.disabled = !z.archivo; bz.textContent = z.archivo ? 'Descargar ' + z.archivo.nombre + ' (' + peso(z.archivo.tam) + ')' : z.falta ? 'Su archivo no alcanzó a subir' : 'No envió archivo';
+      bz.onclick = function () { bz.disabled = true; bajarModelo(p.codigo, z.archivo).catch(function (e) { $('pedido-mensaje').textContent = e.message; }).then(function () { bz.disabled = false; }); };
+    }
     $('eliminar').hidden = !p || !puede('eliminar'); $('eliminar').open = false;
     $('despacho').hidden = !d;
     $('despacho-copiar').textContent = 'Copiar';
     if (d) $('despacho-texto').textContent = [c.nombre, c.telefono, d.direccion, d.indicaciones, (d.departamento === 'Bogotá D.C.' ? [d.departamento] : [d.ciudad, d.departamento]).filter(Boolean).join(', ')].filter(Boolean).join('\n');
     ficha.showModal();
     $(estado === 'enviado' ? 'pedido-transportadora' : p ? 'pedido-estado' : 'pedido-codigo').focus();
+    if (z && !estado) ficha.scrollTop = 0; // primero, lo que pidió
   }
   $('pedido-nuevo').addEventListener('click', function () { editar(null); });
+  function bajarModelo(codigo, a) {
+    var trozos = [];
+    return (function sigue(n) { return A.get('admin/pedido/archivo?codigo=' + codigo + '&n=' + n).then(function (b) { trozos.push(new Blob([b])); if (n + 1 < a.partes) return sigue(n + 1); var u = URL.createObjectURL(new Blob(trozos, { type: 'application/octet-stream' })); guardarComo(u, codigo + '-' + a.nombre); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }); })(0);
+  }
   $('despacho-copiar').addEventListener('click', function () {
     var b = this;
     if (navigator.clipboard) navigator.clipboard.writeText($('despacho-texto').textContent).then(function () { b.textContent = 'Copiado'; });
@@ -609,7 +621,7 @@
   $('mensaje-texto').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form-mensaje').requestSubmit(); } });
 
   // ---------- Equipo ----------
-  var TEXTOS = { pedidos: 'Pedidos', pagos: 'Pagos', eliminar: 'Eliminar pedidos', clientes: 'Clientes', claves: 'Contraseñas', visitas: 'Visitas', actividad: 'Actividad', servidor: 'Servidor' };
+  var TEXTOS = { pedidos: 'Pedidos', pagos: 'Precios y pagos', cobro: 'Cambiar el QR', eliminar: 'Eliminar pedidos', clientes: 'Clientes', claves: 'Contraseñas', visitas: 'Visitas', actividad: 'Actividad', servidor: 'Servidor' };
   Object.keys(TEXTOS).forEach(function (k) {
     var l = el('label'), i = el('input', { type: 'checkbox', value: k }), t = el('span');
     t.textContent = TEXTOS[k];
@@ -617,8 +629,8 @@
     l.appendChild(i); l.appendChild(t); $('equipo-permisos').appendChild(l);
     i.addEventListener('change', function () { // unos permisos necesitan otros
       var q = function (v) { return $('equipo-permisos').querySelector('[value="' + v + '"]'); };
-      if (i.checked && (k === 'eliminar' || k === 'pagos')) q('pedidos').checked = true; if (i.checked && k === 'claves') q('clientes').checked = true;
-      if (!i.checked && k === 'pedidos') { q('eliminar').checked = false; q('pagos').checked = false; } if (!i.checked && k === 'clientes') q('claves').checked = false;
+      if (i.checked && k === 'cobro') q('pagos').checked = true; if (i.checked && /^(eliminar|pagos|cobro)$/.test(k)) q('pedidos').checked = true; if (i.checked && k === 'claves') q('clientes').checked = true;
+      if (!i.checked && k === 'pedidos') { q('eliminar').checked = false; q('pagos').checked = false; q('cobro').checked = false; } if (!i.checked && k === 'pagos') q('cobro').checked = false; if (!i.checked && k === 'clientes') q('claves').checked = false;
     });
   });
   function formEquipo(p) {

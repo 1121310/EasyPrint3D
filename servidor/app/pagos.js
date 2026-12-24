@@ -34,31 +34,32 @@ module.exports = function pagos({ ruta, D, db, lim, falla, texto, sinControl, ar
   }
   function olvidar(p) { // al borrar la cuenta se van las fotos y lo que escribió
     if (!p.pago) return;
-    for (const c of p.pago.comprobantes) if (archivos.existe(c.foto.id)) archivos.borrar(c.foto.id);
+    for (const c of p.pago.comprobantes) if (c.foto && archivos.existe(c.foto.id)) archivos.borrar(c.foto.id);
     p.pago.comprobantes = [];
   }
 
   // ---------- Panel ----------
-  ruta('GET', '/api/admin/pagos', { personal: 'pagos', sobre: true }, () => {
+  ruta('GET', '/api/admin/pagos', { personal: 'pagos', sobre: true }, ({ ses }) => {
     const ficha = (p) => {
       const u = D.usuarios[p.usuario], g = p.pago;
-      return { codigo: p.codigo, estado: p.estado, resumen: p.resumen || '', creado: p.creado, cliente: u ? u.nombre : 'Cuenta borrada', ...(g && { ...vista(p, true), llave: g.llave || '',
-        comprobantes: g.comprobantes.map((c) => ({ fecha: c.fecha, nota: c.nota, repetido: repetido(p, c) })) }) };
+      return { codigo: p.codigo, estado: p.estado, resumen: p.resumen || '', creado: p.creado, cliente: u ? u.nombre : p.cotizacion ? p.cotizacion.nombre : 'Cuenta borrada', contacto: u || !p.cotizacion ? null : { telefono: p.cotizacion.telefono, email: p.cotizacion.email }, ...(g && { ...vista(p, true), llave: g.llave || '',
+        comprobantes: g.comprobantes.map((c) => ({ fecha: c.fecha, nota: c.nota, foto: !!c.foto, repetido: repetido(p, c) })) }) };
     };
     const todos = vivos(), porRevisar = [], esperando = [], porCotizar = [], recibidos = [];
     for (const p of todos) {
       if (p.pago && p.pago.estado === 'recibido') recibidos.push(p);
       else if (p.estado !== 'recibido') continue;
-      else if (!p.pago) { if (p.usuario) porCotizar.push(p); } else (p.pago.estado === 'avisado' ? porRevisar : esperando).push(p);
+      else if (!p.pago) { if (p.usuario || p.cotizacion) porCotizar.push(p); } else (p.pago.estado === 'avisado' ? porRevisar : esperando).push(p);
     }
     const mes = diaDe(Date.now()).slice(0, 7), viejo = (k) => (a, b) => String(k(a)).localeCompare(String(k(b)));
-    return { cobro: cobroPublico() && { ...cobroPublico(), cambiado: D.cobro.cambiado },
+    return { cobro: cobroPublico() && { ...cobroPublico(), cambiado: D.cobro.cambiado, por: (D.usuarios[D.cobro.por] || {}).nombre || 'Administrador', yo: D.cobro.por === ses.u.id },
       porRevisar: porRevisar.sort(viejo((p) => p.pago.avisado)).map(ficha), porCotizar: porCotizar.sort(viejo((p) => p.creado)).map(ficha), esperando: esperando.sort(viejo((p) => p.pago.cotizado)).map(ficha),
       recibidos: recibidos.slice().sort((a, b) => String(b.pago.confirmado.fecha).localeCompare(a.pago.confirmado.fecha)).slice(0, 40).map(ficha),
       mes: recibidos.filter((p) => diaDe(Date.parse(p.pago.confirmado.fecha)).startsWith(mes)).reduce((s, p) => s + p.pago.valor, 0) };
   });
   // La misma foto en dos pedidos es señal de un comprobante reciclado
   function repetido(p, c) {
+    if (!c.huella) return null;
     const otro = Object.values(D.pedidos).find((x) => x !== p && x.pago && x.pago.comprobantes.some((y) => y.huella === c.huella));
     return otro ? otro.codigo : null;
   }
@@ -101,14 +102,14 @@ module.exports = function pagos({ ruta, D, db, lim, falla, texto, sinControl, ar
   });
   ruta('GET', '/api/admin/pago/qr', { personal: 'pagos', sobre: true }, () => leerFoto(D.cobro && D.cobro.qr));
 
-  // Cambiar a dónde llega la plata: solo el dueño y con su contraseña. La foto espera en memoria hasta que la confirme.
+  // Cambiar a dónde llega la plata: el dueño o a quien él se lo permita, cada uno con su contraseña. La foto espera en memoria hasta que la confirme.
   let nuevo = null;
-  ruta('POST', '/api/admin/cobro/foto', { admin: true, sobre: true, binario: true }, ({ ses, cuerpo }) => {
+  ruta('POST', '/api/admin/cobro/foto', { personal: 'cobro', sobre: true, binario: true }, ({ ses, cuerpo }) => {
     revisarFoto(cuerpo);
     nuevo = { id: crypto.randomBytes(12).toString('base64url'), usuario: ses.u.id, datos: Buffer.from(cuerpo), vence: Date.now() + 10 * MIN };
     return { id: nuevo.id };
   });
-  ruta('POST', '/api/admin/cobro/guardar', { admin: true, sobre: true }, async ({ req, ses, cuerpo }) => {
+  ruta('POST', '/api/admin/cobro/guardar', { personal: 'cobro', sobre: true }, async ({ req, ses, cuerpo }) => {
     const llave = texto(cuerpo.llave, 100), titular = texto(cuerpo.titular, 80);
     if (!/^[\p{L}\p{N}@._+ -]{3,100}$/u.test(llave)) falla(400, 'Revisa la llave.', { campo: 'llave' });
     if (titular.length < 3 || !sinControl(titular)) falla(400, 'Escribe el nombre que muestra el banco.', { campo: 'titular' });
@@ -138,13 +139,14 @@ module.exports = function pagos({ ruta, D, db, lim, falla, texto, sinControl, ar
   ruta('POST', '/api/pago/avisar', { sesion: true, sobre: true, binario: true }, ({ req, ses, url, cuerpo }) => {
     if (!lim.permitir('avisar:' + ses.u.id, 10, 60 * MIN)) falla(429, 'Son muchos envíos seguidos. Espera una hora.');
     const q = url.searchParams, p = porPagar(ses, q.get('codigo')), g = p.pago, nota = texto(q.get('nota'), 200);
-    if (g.estado === 'avisado') falla(409, 'Ya recibimos tu comprobante. Lo estamos revisando.');
+    if (g.estado === 'avisado') falla(409, 'Ya recibimos tu aviso. Lo estamos revisando.');
     if (Number(q.get('valor')) !== g.valor) falla(409, 'El valor cambió. Recarga la página antes de pagar.');
-    if (g.comprobantes.length >= MAX_COMPROBANTES) falla(400, 'Ya enviaste varios comprobantes. Escríbenos y lo revisamos.');
+    if (g.comprobantes.length >= MAX_COMPROBANTES) falla(400, 'Ya nos avisaste varias veces. Escríbenos y lo revisamos.');
     if (!sinControl(nota)) falla(400, 'Hay caracteres no permitidos en el mensaje.');
-    revisarFoto(cuerpo);
+    const hay = cuerpo.length > 0; // la foto es opcional: solo ayuda a encontrar el pago más rápido
+    if (hay) revisarFoto(cuerpo);
     const fecha = new Date().toISOString();
-    g.comprobantes.push({ foto: guardarFoto(ses.u.id, 'comprobante.jpg', cuerpo), fecha, nota, huella: crypto.createHash('sha256').update(cuerpo).digest('hex') });
+    g.comprobantes.push({ foto: hay ? guardarFoto(ses.u.id, 'comprobante.jpg', cuerpo) : null, fecha, nota, huella: hay ? crypto.createHash('sha256').update(cuerpo).digest('hex') : null });
     g.estado = 'avisado'; g.avisado = fecha; g.llave = D.cobro.llave; delete g.motivo;
     db.guardar();
     db.auditar({ evento: 'pago_avisado', usuario: ses.u.id, pedido: p.codigo, ip: ipCorta(req.ip) });

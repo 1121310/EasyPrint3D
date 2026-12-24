@@ -101,8 +101,11 @@ test('pagos: el comprobante no adelanta el pedido; lo hace el dueño', async () 
 });
 test('pagos: avisa si reciclan un comprobante, y las fotos se van con la cuenta', async () => {
   const C2 = 'EP-7KM3Q-X9TWB'; assert.equal((await ana.pedir('POST', '/api/pedidos/vincular', { codigo: C2 })).status, 200);
-  await cotizar(jefe, 20000, C2); assert.equal((await avisar(ana, JPG('pago'), 20000, '', C2)).status, 200);
-  assert.equal((await jefe.pedir('GET', '/api/admin/pagos')).j.porRevisar[0].comprobantes[0].repetido, COD);
+  await cotizar(jefe, 20000, C2);
+  assert.equal((await avisar(ana, Buffer.alloc(0), 20000, 'Sin foto', C2)).status, 200, 'la foto es opcional');
+  const s = (await jefe.pedir('GET', '/api/admin/pagos')).j.porRevisar[0].comprobantes[0]; assert.equal(s.foto, false); assert.equal(s.repetido, null); assert.equal((await jefe.pedir('GET', `/api/admin/pago/comprobante?codigo=${C2}&n=0`)).status, 404);
+  assert.equal((await jefe.pedir('POST', '/api/admin/pago/resolver', { codigo: C2, llego: false })).status, 200); assert.equal((await avisar(ana, JPG('pago'), 20000, '', C2)).status, 200);
+  assert.equal((await jefe.pedir('GET', '/api/admin/pagos')).j.porRevisar[0].comprobantes[1].repetido, COD);
   assert.equal((await ana.pedir('POST', '/api/cuenta/borrar', { clave: CLAVE })).status, 200);
   assert.equal(fs.readdirSync(path.join(dir, 'archivos')).filter((n) => n.endsWith('.ep3d')).length, 1, 'solo queda el QR');
   const r = (await jefe.pedir('GET', '/api/admin/pagos')).j; assert.equal(r.porRevisar[0].cliente, 'Cuenta borrada'); assert.equal(r.recibidos.length, 1);
