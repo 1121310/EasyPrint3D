@@ -64,20 +64,19 @@
   }
 
   // Cara triste impresa en rojo, para los pedidos cancelados
-  window.EPTriste = function () {
+  window.EPTriste = function (grande) {
     var caja = el('div', { 'class': 'triste', role: 'img', 'aria-label': 'Cara triste: pedido cancelado' });
-    var s = svg('svg', { viewBox: '-100 -100 200 215', 'aria-hidden': 'true' });
-    var n = 13, h = 180 / n;
-    for (var i = 0; i < n; i++) { // se imprime de abajo hacia arriba
-      var y = 90 - (i + 0.5) * h, w = Math.sqrt(90 * 90 - y * y);
-      svg('rect', { x: -w, y: y - h * 0.44, width: w * 2, height: h * 0.88, rx: h * 0.44, 'class': 'triste__capa' }, s).style.animationDelay = (i * 0.07) + 's';
+    if (grande && window.EPTriste3D) {
+      var lienzo = el('canvas');
+      if (window.EPTriste3D(lienzo)) { caja.appendChild(lienzo); caja.classList.add('triste--3d'); return caja; }
     }
-    var cara = svg('g', { 'class': 'triste__cara' }, s);
-    svg('path', { d: 'M-52-34 -24-44M52-34 24-44', 'class': 'triste__ceja' }, cara);
-    svg('ellipse', { cx: -34, cy: -14, rx: 9, ry: 13, 'class': 'triste__ojo' }, cara);
-    svg('ellipse', { cx: 34, cy: -14, rx: 9, ry: 13, 'class': 'triste__ojo' }, cara);
-    svg('path', { d: 'M-36 50Q0 14 36 50', 'class': 'triste__boca' }, cara);
-    svg('path', { d: 'M34 6c8 11 11 16 11 21a11 11 0 0 1-22 0c0-5 3-10 11-21Z', 'class': 'triste__lagrima' }, cara);
+    var s = svg('svg', { viewBox: '-100 -92 200 184', 'aria-hidden': 'true' });
+    var n = 11, h = 172 / n;
+    for (var i = 0; i < n; i++) {
+      var y = 86 - (i + 0.5) * h, w = Math.sqrt(90 * 90 - y * y);
+      svg('rect', { x: -w, y: y - h * 0.45, width: w * 2, height: h * 0.9, rx: h * 0.45, 'class': 'triste__capa' }, s);
+    }
+    svg('path', { d: 'M-28-22v13M28-22v13M-23 40Q0 20 23 40', 'class': 'triste__gesto' }, s);
     caja.appendChild(s);
     return caja;
   };

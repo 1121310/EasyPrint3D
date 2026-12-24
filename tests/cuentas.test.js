@@ -73,8 +73,8 @@ test('registro, sesión, perfil y salida', async () => {
   for (const f of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/', '__Host-']) assert.ok(cookie.includes(f), 'cookie sin ' + f);
   r = await n.pedir('GET', '/api/sesion');
   assert.equal(r.j.sesion, true);
-  r = await n.pedir('POST', '/api/perfil', { nombre: 'Ana P', telefono: '300 123 4567', ciudad: 'Bogotá', direccion: 'Calle 1 # 2-3' });
-  assert.equal(r.j.usuario.ciudad, 'Bogotá');
+  r = await n.pedir('POST', '/api/perfil', { nombre: 'Ana P', telefono: '300 123 4567' });
+  assert.equal(r.j.usuario.telefono, '300 123 4567');
   r = await n.pedir('POST', '/api/salir', {});
   assert.equal(r.status, 200);
   r = await n.pedir('GET', '/api/sesion');
@@ -328,4 +328,33 @@ test('sesiones: muestra el lugar, sin la IP, y se cierran una por una', async ()
   assert.equal((await a.pedir('POST', '/api/sesiones/cerrar', { id: otra.id })).status, 200);
   r = await b.pedir('GET', '/api/sesion');
   assert.equal(r.j.sesion, false);
+});
+
+test('direcciones: predilecta única, límite, dueño y portada', async () => {
+  const n = navegador();
+  await n.pedir('POST', '/api/registro', { nombre: 'Muchas Casas', correo: 'casas@correo.co', clave: CLAVE, acepta: true });
+  const dir = (x) => ({ nombre: 'Casa', departamento: 'Bogotá D.C.', ciudad: 'Bogotá', direccion: 'Calle 45 # 13-20', ...x });
+  let r = await n.pedir('POST', '/api/direcciones/guardar', dir());
+  assert.equal(r.j.usuario.direcciones[0].favorita, true, 'la primera queda como predilecta');
+  r = await n.pedir('POST', '/api/direcciones/guardar', dir({ nombre: 'Oficina', favorita: true }));
+  assert.deepEqual(r.j.usuario.direcciones.map((d) => d.favorita), [false, true]);
+  const [casa, oficina] = r.j.usuario.direcciones;
+  r = await n.pedir('POST', '/api/direcciones/guardar', dir({ id: oficina.id, nombre: 'Taller' }));
+  assert.deepEqual(r.j.usuario.direcciones.map((d) => d.nombre + d.favorita), ['Casafalse', 'Tallertrue'], 'editar no quita la predilecta');
+  assert.equal((await n.pedir('POST', '/api/direcciones/guardar', dir({ direccion: '<img src=x>' }))).status, 400);
+  assert.equal((await n.pedir('POST', '/api/direcciones/guardar', dir({ ciudad: '' }))).j.campo, 'ciudad');
+  const otro = navegador();
+  await otro.pedir('POST', '/api/registro', { nombre: 'Otro', correo: 'otro@correo.co', clave: CLAVE, acepta: true });
+  assert.equal((await otro.pedir('POST', '/api/direcciones/guardar', dir({ id: casa.id }))).status, 404, 'no toca las ajenas');
+  r = await n.pedir('POST', '/api/direcciones/borrar', { id: oficina.id });
+  assert.equal(r.j.usuario.direcciones[0].favorita, true, 'al borrar la predilecta, pasa a otra');
+  for (let i = 0; i < 5; i++) await n.pedir('POST', '/api/direcciones/guardar', dir());
+  assert.equal((await n.pedir('POST', '/api/direcciones/guardar', dir())).status, 400);
+  assert.equal((await n.pedir('POST', '/api/portada', { portada: 'caribe' })).j.usuario.portada, 'caribe');
+  assert.equal((await n.pedir('POST', '/api/portada', { portada: '../../etc' })).status, 400);
+  // una cuenta vieja, con una sola dirección, no pierde nada
+  const u = Object.values(srv.db.datos.usuarios).find((x) => x.correo === 'otro@correo.co');
+  Object.assign(u, { direccion: 'Carrera 7 # 1-1', ciudad: 'Tunja' });
+  r = await otro.pedir('GET', '/api/sesion');
+  assert.equal(r.j.usuario.direcciones[0].direccion, 'Carrera 7 # 1-1');
 });
