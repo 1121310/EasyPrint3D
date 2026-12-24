@@ -49,7 +49,23 @@
   }
 
   function mostrar(codigo, p) {
-    if (p.estado === 'cancelado') { error('Este pedido fue cancelado. Escríbenos si tienes dudas.'); return; }
+    var cancelado = p.estado === 'cancelado';
+    $('estado').setAttribute('data-cancelado', String(cancelado));
+    $('estado-progreso').hidden = $('linea').hidden = cancelado;
+    $('estado-triste').hidden = !cancelado;
+    $('estado-triste').textContent = '';
+    if (cancelado) {
+      $('estado-codigo').textContent = codigo;
+      $('estado-titulo').textContent = 'Este pedido se canceló';
+      $('estado-texto').textContent = 'Lo sentimos. Si crees que es un error o quieres retomarlo, escríbenos y lo revisamos.';
+      $('guia').hidden = true;
+      $('estado-nota').textContent = texto(p.nota, 300);
+      $('estado-nota').hidden = !p.nota;
+      $('estado-triste').appendChild(window.EPTriste());
+      $('estado').hidden = false;
+      $('estado').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     var estado = P.ESTADOS.indexOf(p.estado) >= 0 ? p.estado : 'recibido';
     var actual = P.ESTADOS.indexOf(estado);
     var recoger = p.entrega === 'recoger';
@@ -64,8 +80,8 @@
     $('estado-texto').textContent = info[1];
     var pct = Math.round((actual + 1) / P.ESTADOS.length * 100);
     $('estado-progreso').setAttribute('aria-valuenow', String(pct));
-    $('estado-progreso').textContent = '';
-    $('estado-progreso').appendChild(window.EPCapas(actual + 1, P.ESTADOS.length));
+    $('estado-capas').textContent = '';
+    $('estado-capas').appendChild(window.EPCapas(actual + 1, P.ESTADOS.length));
 
     var linea = $('linea');
     linea.textContent = '';
@@ -97,6 +113,7 @@
     $('estado-nota').textContent = nota;
 
     $('estado').hidden = false;
+    if (window.EPPieza) window.EPPieza.imprimirHasta((actual + 1) / P.ESTADOS.length);
     $('estado').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
 

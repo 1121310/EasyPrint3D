@@ -1,23 +1,41 @@
-/* EasyPrint3D — panel de administración (pedidos, clientes y auditoría). Solo funciona con sesión de
-   administrador y verificación en dos pasos; el servidor lo vuelve a comprobar en cada petición. */
+/* EasyPrint3D — panel de administración. Cada pedido muestra su siguiente paso en un botón.
+   Solo funciona con sesión de administrador y dos pasos; el servidor lo vuelve a comprobar en cada petición. */
 (function () {
   'use strict';
   var A = window.EP3DApi, el = window.EPel, P = window.EPPedido;
   function $(id) { return document.getElementById(id); }
-  if (!A || !$('tabla-pedidos')) return;
+  if (!A || !$('lista-pedidos')) return;
 
-  var NOMBRES = { recibido: 'Por revisar', confirmado: 'Pago confirmado', impresion: 'Imprimiendo', calidad: 'Control de calidad',
-    enviado: 'Enviado', entregado: 'Entregado', cancelado: 'Cancelado' };
-  var EVENTOS = { registro: 'Creó su cuenta', entrar: 'Entró', entrar_fallo: 'Contraseña errada', dos_pasos_fallo: 'Código de dos pasos errado',
-    entrar_con_respaldo: 'Entró con código de respaldo', clave_cambiada: 'Cambió su contraseña', dos_pasos_activado: 'Activó dos pasos',
-    dos_pasos_desactivado: 'Desactivó dos pasos', cuenta_borrada: 'Borró su cuenta', pedido_vinculado: 'Agregó un pedido',
-    admin_pedido: 'Actualizó un pedido', admin_bloqueo: 'Bloqueó una cuenta', admin_desbloqueo: 'Desbloqueó una cuenta',
-    admin_restablecer: 'Generó código de clave', clave_restablecida: 'Restableció su contraseña', admin_creado_en_la_pi: 'Admin creado en la Pi',
-    clave_admin_en_la_pi: 'Clave de admin cambiada en la Pi', dos_pasos_quitado_en_la_pi: 'Dos pasos quitado en la Pi' };
-  var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
-  var fechaHora = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  var pedidos = [], estados = [], yo = null;
+  var ETAPAS = {
+    recibido: { nombre: 'Por revisar', ayuda: 'Abre el archivo del correo y confírmale el precio al cliente.', boton: 'Ya pagó', sigue: 'confirmado' },
+    confirmado: { nombre: 'Por imprimir', ayuda: 'Ya pagaron y esperan turno en la máquina.', boton: 'Empezar a imprimir', sigue: 'impresion' },
+    impresion: { nombre: 'Imprimiendo', ayuda: 'Están en la máquina.', boton: 'Ya se imprimió', sigue: 'calidad' },
+    calidad: { nombre: 'Por despachar', ayuda: 'Quita soportes, mide la pieza y envíala.', boton: 'Despachar', sigue: 'enviado' },
+    enviado: { nombre: 'En camino', ayuda: 'Ya salieron hacia el cliente.', boton: 'Ya le llegó', sigue: 'entregado' },
+    entregado: { nombre: 'Entregados', ayuda: '' },
+    cancelado: { nombre: 'Cancelados', ayuda: '' }
+  };
+  var VISTAS = [
+    { id: 'hacer', nombre: 'Por hacer', etapas: ['recibido', 'confirmado', 'impresion', 'calidad'] },
+    { id: 'camino', nombre: 'En camino', etapas: ['enviado'] },
+    { id: 'listos', nombre: 'Terminados', etapas: ['entregado', 'cancelado'] }
+  ];
+  var ACTIVIDAD = { registro: 'creó su cuenta', entrar: 'entró', entrar_fallo: 'escribió mal la contraseña', dos_pasos_fallo: 'escribió mal el código del celular',
+    entrar_con_respaldo: 'entró con un código de respaldo', clave_cambiada: 'cambió su contraseña', dos_pasos_activado: 'activó la verificación en dos pasos',
+    dos_pasos_desactivado: 'desactivó la verificación en dos pasos', cuenta_borrada: 'borró su cuenta', pedido_vinculado: 'agregó el pedido',
+    admin_pedido: 'actualizó el pedido', admin_bloqueo: 'bloqueó una cuenta', admin_desbloqueo: 'desbloqueó una cuenta', admin_restablecer: 'generó un código de contraseña',
+    clave_restablecida: 'puso una contraseña nueva', admin_creado_en_la_pi: 'quedó como administrador (desde la Raspberry)', clave_admin_en_la_pi: 'cambió su contraseña (desde la Raspberry)',
+    dos_pasos_quitado_en_la_pi: 'quitó la verificación en dos pasos (desde la Raspberry)' };
+  var TZ = 'America/Bogota';
+  var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', timeZone: TZ });
+  var fechaDia = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
+  var hora = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: TZ });
+  var claveDia = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
+  var pedidos = [], vista = 'hacer', yo = null, pendiente = null, conocidos = null;
 
+  function dias(iso) { return Math.round((Date.parse(claveDia.format(new Date())) - Date.parse(claveDia.format(new Date(iso)))) / 86400000); }
+  function hace(iso) { var d = dias(iso); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días'; }
+  function nombre(p) { return p.cliente ? p.cliente.nombre : 'Cliente sin cuenta'; }
   function aviso(texto, tipo) { var a = $('aviso'); a.textContent = texto || ''; a.setAttribute('data-tipo', tipo || 'ok'); a.hidden = !texto; }
   function fallo(err) {
     if (err.datos && err.datos.sinSesion) { A.pedirSesion('admin/panel.html'); return; }
@@ -26,196 +44,219 @@
     aviso(err.message, 'error');
   }
 
-  // En el celular cada fila se muestra como ficha: cada dato lleva su nombre
-  function etiquetar(tr, nombres) { nombres.forEach(function (n, i) { tr.children[i].setAttribute('data-etiqueta', n); }); }
-
   // ---------- Pestañas ----------
-  var tabs = ['pedidos', 'estadisticas', 'clientes', 'auditoria'];
+  var tabs = ['pedidos', 'estadisticas', 'clientes', 'auditoria', 'servidor'];
   function pestana(id) {
     tabs.forEach(function (t) {
       $('vista-' + t).hidden = t !== id;
       $('tab-' + t).setAttribute('aria-selected', String(t === id));
       $('tab-' + t).tabIndex = t === id ? 0 : -1;
     });
+    scrollTo(0, 0);
     if (id === 'estadisticas') cargarEstadisticas();
     if (id === 'clientes') cargarClientes();
-    if (id === 'auditoria') cargarAuditoria();
+    if (id === 'auditoria') cargarActividad();
+    if (id === 'servidor') cargarServidor();
   }
   tabs.forEach(function (t) { $('tab-' + t).addEventListener('click', function () { pestana(t); }); });
   $('pestanas').addEventListener('keydown', function (e) {
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(e.key) < 0) return;
+    var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!d) return;
     e.preventDefault();
     var i = tabs.findIndex(function (t) { return $('tab-' + t).getAttribute('aria-selected') === 'true'; });
-    var n = tabs[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : tabs.length - 1)) % tabs.length];
+    var n = tabs[(i + d + tabs.length) % tabs.length];
     pestana(n); $('tab-' + n).focus();
   });
 
-  // ---------- Resumen ----------
-  function cargarResumen() {
-    return A.get('admin/resumen').then(function (r) {
-      $('ind-pedidos').textContent = r.pedidos || '';
-      $('ind-usuarios').textContent = r.usuarios || '';
-      $('ind-integridad').textContent = r.auditoria.ok ? '' : 'Alterada';
-      $('ind-integridad').setAttribute('data-tipo', r.auditoria.ok ? 'ok' : 'error');
-      pintarEtapas(r.porEstado, r.pedidos);
-    });
-  }
-
   // ---------- Pedidos ----------
-  var filtro = '', abierto = '';
-  function contar(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
-  function pintarEtapas(por, total) {
-    var frases = [];
-    if (por.recibido) frases.push(contar(por.recibido, 'pedido por revisar', 'pedidos por revisar'));
-    if (por.confirmado) frases.push(contar(por.confirmado, 'por imprimir', 'por imprimir'));
-    if (por.calidad) frases.push(contar(por.calidad, 'por despachar', 'por despachar'));
-    $('pendientes').textContent = frases.length
-      ? 'Tienes ' + (frases.length > 1 ? frases.slice(0, -1).join(', ') + ' y ' + frases[frases.length - 1] : frases[0])
-      : total ? 'Estás al día: nada por revisar ni despachar' : 'Aquí van a llegar tus pedidos';
-    var caja = $('etapas');
+  function fila(p) {
+    var e = ETAPAS[p.estado], n = P.ESTADOS.indexOf(p.estado);
+    var li = el('li', { 'class': 'fila', 'data-codigo': p.codigo });
+    li.appendChild(window.EPCapas(n + 1, P.ESTADOS.length));
+    var abrir = el('button', { type: 'button', 'class': 'fila__abrir' });
+    abrir.appendChild(el('strong', null, nombre(p)));
+    if (p.resumen) abrir.appendChild(el('span', { 'class': 'fila__que' }, p.resumen));
+    abrir.appendChild(el('span', { 'class': 'fila__codigo' }, p.codigo + (p.guia ? ', guía ' + p.guia : '')));
+    abrir.addEventListener('click', function () { editar(p); });
+    li.appendChild(abrir);
+    var tarde = p.estado === 'recibido' && dias(p.creado) > 1;
+    li.appendChild(el('span', { 'class': 'fila__tiempo', 'data-tarde': String(tarde) }, (tarde ? 'Sin respuesta: llegó ' : 'Llegó ') + hace(p.creado)));
+    if (e.sigue) {
+      var b = el('button', { type: 'button', 'class': 'boton boton--peq fila__siguiente' }, e.boton);
+      b.addEventListener('click', function () { if (e.sigue === 'enviado') editar(p, 'enviado'); else avanzar(p, e.sigue); });
+      li.appendChild(b);
+    }
+    return li;
+  }
+  function pintar() {
+    var cuenta = {};
+    pedidos.forEach(function (p) { cuenta[p.estado] = (cuenta[p.estado] || 0) + 1; });
+    var total = function (v) { return v.etapas.reduce(function (s, e) { return s + (cuenta[e] || 0); }, 0); };
+    var porHacer = total(VISTAS[0]);
+    $('ind-pendientes').textContent = porHacer; $('ind-pendientes').hidden = !porHacer;
+    document.title = (porHacer ? '(' + porHacer + ') ' : '') + 'Panel | EasyPrint 3D';
+    $('pendientes').textContent = porHacer ? 'Tienes ' + porHacer + (porHacer === 1 ? ' pedido por atender' : ' pedidos por atender') : pedidos.length ? 'Todo está al día' : 'Aquí llegan tus pedidos';
+
+    var q = $('filtro-texto').value.trim().toLowerCase();
+    var caja = $('vistas');
     caja.textContent = '';
-    [''].concat(Object.keys(NOMBRES)).forEach(function (e) {
-      var n = e ? por[e] || 0 : total;
-      var b = el('button', { type: 'button', 'aria-pressed': String(filtro === e), 'data-vacio': String(!n) });
-      b.appendChild(el('strong', null, String(n)));
-      b.appendChild(document.createTextNode(e ? NOMBRES[e] : 'Todos'));
-      b.addEventListener('click', function () {
-        filtro = e;
-        Array.prototype.forEach.call(caja.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-        pintarPedidos();
-      });
+    VISTAS.forEach(function (v) {
+      var b = el('button', { type: 'button', 'aria-pressed': String(!q && vista === v.id), 'data-vista': v.id }, v.nombre);
+      b.appendChild(el('span', null, String(total(v))));
+      b.addEventListener('click', function () { vista = v.id; $('filtro-texto').value = ''; pintar(); });
       caja.appendChild(b);
     });
-  }
-  function etapa(e) {
-    var s = el('span', { 'class': 'etapa' }), i = el('i', { 'aria-hidden': 'true' }), n = P.ESTADOS.indexOf(e);
-    P.ESTADOS.forEach(function (x, k) { i.appendChild(el('b', k <= n ? { 'data-hecha': '' } : null)); });
-    s.appendChild(i);
-    s.appendChild(document.createTextNode(NOMBRES[e] || e));
-    return s;
-  }
-  function pintarPedidos() {
-    var q = $('filtro-texto').value.trim().toLowerCase();
-    var est = filtro;
-    var cuerpo = $('tabla-pedidos');
-    cuerpo.textContent = '';
-    var visibles = pedidos.filter(function (p) {
-      var cliente = p.cliente ? (p.cliente.nombre + ' ' + p.cliente.correo).toLowerCase() : '';
-      return (!est || p.estado === est) && (!q || p.codigo.toLowerCase().indexOf(q) >= 0 || cliente.indexOf(q) >= 0 || (p.guia || '').toLowerCase().indexOf(q) >= 0);
+
+    var lista = $('lista-pedidos'), hay = 0;
+    lista.textContent = '';
+    var etapas = q ? Object.keys(ETAPAS) : VISTAS.filter(function (v) { return v.id === vista; })[0].etapas;
+    etapas.forEach(function (e) {
+      var deEtapa = pedidos.filter(function (p) {
+        return p.estado === e && (!q || [p.codigo, p.guia, p.resumen, nombre(p), p.cliente && p.cliente.correo].join(' ').toLowerCase().indexOf(q) >= 0);
+      });
+      if (!deEtapa.length) return;
+      if (ETAPAS[e].sigue) deEtapa.reverse(); // lo que lleva más tiempo esperando va primero
+      hay += deEtapa.length;
+      var g = el('section', { 'class': 'grupo' });
+      var h = el('h2', null, ETAPAS[e].nombre);
+      h.appendChild(el('span', null, String(deEtapa.length)));
+      g.appendChild(h);
+      if (ETAPAS[e].ayuda) g.appendChild(el('p', { 'class': 'grupo__ayuda' }, ETAPAS[e].ayuda));
+      var ul = el('ul');
+      deEtapa.forEach(function (p) { ul.appendChild(fila(p)); });
+      g.appendChild(ul);
+      lista.appendChild(g);
     });
-    visibles.forEach(function (p) {
-      var tr = el('tr', { tabindex: '0', 'data-codigo': p.codigo, 'aria-selected': String(p.codigo === abierto) });
-      tr.appendChild(el('td', { 'class': 'mono' }, p.codigo));
-      tr.appendChild(el('td', null, p.cliente ? p.cliente.nombre : 'Sin cuenta'));
-      var td = el('td');
-      td.appendChild(etapa(p.estado));
-      tr.appendChild(td);
-      tr.appendChild(el('td', null, p.creado ? fechaCorta.format(new Date(p.creado)) : ''));
-      tr.appendChild(el('td', null, p.guia || 'Sin guía'));
-      etiquetar(tr, ['Código', 'Cliente', 'Etapa', 'Llegó', 'Guía']);
-      tr.addEventListener('click', function () { editar(p); });
-      tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') editar(p); });
-      cuerpo.appendChild(tr);
-    });
-    $('pedidos-vacio').hidden = visibles.length > 0;
+    $('pedidos-vacio').hidden = hay > 0;
+    $('vacio-titulo').textContent = q ? 'No encontré nada con "' + q + '"' : vista === 'hacer' ? 'Nada pendiente' : 'Nada por aquí todavía';
+    $('vacio-texto').textContent = q ? 'Prueba con el nombre, el código o la guía.' : vista === 'hacer' ? 'Los pedidos de clientes con cuenta aparecen solos. Los demás te llegan al correo: agrégalos con el código del asunto.' : '';
   }
   function cargarPedidos() {
     return A.get('admin/pedidos').then(function (r) {
+      if (pendiente) return; // no pisar un cambio que se puede deshacer
+      if (!$('pedido-estado').options.length) r.estados.forEach(function (e) { $('pedido-estado').appendChild(el('option', { value: e }, { entregado: 'Entregado', cancelado: 'Cancelado' }[e] || ETAPAS[e].nombre)); });
+      var nuevos = conocidos ? r.pedidos.filter(function (p) { return !conocidos[p.codigo]; }) : [];
+      conocidos = {};
+      r.pedidos.forEach(function (p) { conocidos[p.codigo] = true; });
       pedidos = r.pedidos;
-      if (!estados.length) {
-        estados = r.estados;
-        estados.forEach(function (e) {
-          $('pedido-estado').appendChild(el('option', { value: e }, NOMBRES[e] || e));
-        });
-      }
-      pintarPedidos();
+      pintar();
+      if (nuevos.length) aviso(nuevos.length === 1 ? 'Llegó un pedido nuevo de ' + nombre(nuevos[0]) + '.' : 'Llegaron ' + nuevos.length + ' pedidos nuevos.');
     });
   }
-  $('filtro-texto').addEventListener('input', pintarPedidos);
-
-  function editar(p) {
-    abierto = p.codigo;
-    document.querySelectorAll('#tabla-pedidos tr').forEach(function (t) { t.setAttribute('aria-selected', String(t.getAttribute('data-codigo') === abierto)); });
-    $('editor-titulo').textContent = p.cliente ? 'Pedido de ' + p.cliente.nombre.split(' ')[0] : 'Pedido sin cuenta';
-    $('pedido-codigo').value = p.codigo;
-    $('pedido-estado').value = p.estado;
-    $('pedido-transportadora').value = p.transportadora || '';
-    $('pedido-guia').value = p.guia || '';
-    $('pedido-correo').value = p.cliente ? p.cliente.correo : '';
-    $('pedido-resumen').value = p.resumen || '';
-    $('pedido-nota').value = p.nota || '';
-    $('pedido-mensaje').textContent = '';
-    $('pedido-estado').focus();
+  function cargarResumen() {
+    return A.get('admin/resumen').then(function (r) { $('ind-integridad').hidden = r.auditoria.ok; });
   }
-  $('pedido-nuevo').addEventListener('click', function () {
-    $('form-pedido').reset();
-    $('editor-titulo').textContent = 'Nuevo pedido';
-    $('pedido-codigo').value = P.generar();
-    $('pedido-estado').value = 'recibido';
-  });
+  $('filtro-texto').addEventListener('input', pintar);
 
+  // Avanzar de etapa: se ve de inmediato y se guarda a los 6 segundos, por si fue un error
+  function confirmar(alSalir) {
+    if (!pendiente) return Promise.resolve();
+    var c = pendiente;
+    pendiente = null;
+    clearTimeout(c.reloj);
+    $('deshacer').hidden = true;
+    return A.post('admin/pedido', { codigo: c.p.codigo, estado: c.a }, { keepalive: !!alSalir }).catch(function (err) {
+      c.p.estado = c.de; pintar(); fallo(err);
+    });
+  }
+  function avanzar(p, a) {
+    confirmar();
+    aviso('');
+    pendiente = { p: p, de: p.estado, a: a, reloj: setTimeout(confirmar, 6000) };
+    p.estado = a;
+    pintar();
+    $('deshacer-texto').textContent = nombre(p) + ' pasó a "' + (a === 'entregado' ? 'Entregado' : ETAPAS[a].nombre) + '"';
+    $('deshacer').hidden = false;
+  }
+  $('deshacer-boton').addEventListener('click', function () {
+    if (!pendiente) return;
+    clearTimeout(pendiente.reloj);
+    pendiente.p.estado = pendiente.de;
+    pendiente = null;
+    $('deshacer').hidden = true;
+    pintar();
+  });
+  window.addEventListener('pagehide', function () { confirmar(true); });
+
+  // ---------- Ficha ----------
+  var ficha = $('ficha');
+  function editar(p, estado) {
+    confirmar();
+    $('form-pedido').reset();
+    $('pedido-mensaje').textContent = '';
+    $('editor-titulo').textContent = p ? nombre(p) : 'Pedido nuevo';
+    $('editor-bajada').textContent = p ? 'Llegó el ' + fechaCorta.format(new Date(p.creado)) : 'Para cotizaciones que te llegaron al correo.';
+    $('pedido-codigo').value = p ? p.codigo : '';
+    $('pedido-codigo').readOnly = !!p;
+    $('codigo-ayuda').hidden = !!p;
+    $('pedido-estado').value = estado || (p ? p.estado : 'recibido');
+    if (p) {
+      $('pedido-transportadora').value = p.transportadora || '';
+      $('pedido-guia').value = p.guia || '';
+      $('pedido-correo').value = p.cliente ? p.cliente.correo : '';
+      $('pedido-resumen').value = p.resumen || '';
+      $('pedido-nota').value = p.nota || '';
+    }
+    ficha.showModal();
+    $(estado === 'enviado' ? 'pedido-transportadora' : p ? 'pedido-estado' : 'pedido-codigo').focus();
+  }
+  $('pedido-nuevo').addEventListener('click', function () { editar(null); });
+  $('ficha-cerrar').addEventListener('click', function () { ficha.close(); });
+  ficha.addEventListener('click', function (e) { if (e.target === ficha) ficha.close(); });
   $('form-pedido').addEventListener('submit', function (e) {
     e.preventDefault();
-    var f = this, b = f.querySelector('button[type="submit"]');
-    var datos = {
-      codigo: $('pedido-codigo').value, estado: $('pedido-estado').value,
-      transportadora: $('pedido-transportadora').value, guia: $('pedido-guia').value,
-      resumen: $('pedido-resumen').value, nota: $('pedido-nota').value
-    };
+    var b = this.querySelector('button[type="submit"]');
+    var datos = { codigo: $('pedido-codigo').value, estado: $('pedido-estado').value, transportadora: $('pedido-transportadora').value,
+      guia: $('pedido-guia').value, resumen: $('pedido-resumen').value, nota: $('pedido-nota').value };
     if ($('pedido-correo').value.trim()) datos.correoCliente = $('pedido-correo').value.trim();
     b.disabled = true;
     A.post('admin/pedido', datos).then(function (r) {
-      $('pedido-mensaje').setAttribute('data-tipo', 'ok');
-      $('pedido-mensaje').textContent = 'Guardado. El cliente ya lo puede ver.';
-      abierto = r.pedido.codigo;
-      $('editor-titulo').textContent = r.pedido.cliente ? 'Pedido de ' + r.pedido.cliente.nombre.split(' ')[0] : 'Pedido sin cuenta';
-      return Promise.all([cargarPedidos(), cargarResumen()]);
+      ficha.close();
+      if (conocidos) conocidos[r.pedido.codigo] = true;
+      aviso('Guardado. El cliente ya lo puede ver.');
+      return cargarPedidos();
     }).catch(function (err) {
       if (err.status === 401) return fallo(err);
-      $('pedido-mensaje').setAttribute('data-tipo', 'error');
       $('pedido-mensaje').textContent = err.message;
     }).then(function () { b.disabled = false; });
   });
 
-  // ---------- Estadísticas ----------
-  function cargarEstadisticas() {
-    return A.get('admin/estadisticas?dias=' + encodeURIComponent($('periodo').value)).then(window.EPGraficas.pintar).catch(fallo);
-  }
+  // ---------- Visitas ----------
+  function cargarEstadisticas() { return A.get('admin/estadisticas?dias=' + encodeURIComponent($('periodo').value)).then(window.EPGraficas.pintar).catch(fallo); }
   $('periodo').addEventListener('change', cargarEstadisticas);
 
   // ---------- Clientes ----------
   function cargarClientes() {
     return A.get('admin/usuarios').then(function (r) {
-      var cuerpo = $('tabla-clientes');
-      cuerpo.textContent = '';
-      r.usuarios.forEach(function (u) {
-        var tr = el('tr', u.bloqueado ? { 'data-bloqueado': 'true' } : null);
-        tr.appendChild(el('td', null, u.nombre + (u.rol === 'admin' ? ' (admin)' : '')));
-        tr.appendChild(el('td', null, u.correo));
-        tr.appendChild(el('td', null, String(u.pedidos)));
-        tr.appendChild(el('td', null, u.dosPasos ? 'Sí' : 'No'));
-        tr.appendChild(el('td', null, u.ultimoAcceso ? fechaHora.format(new Date(u.ultimoAcceso)) : 'Nunca'));
-        var acc = el('td', { 'class': 'acciones-tabla' });
-        if (u.rol !== 'admin') {
-          var bloq = el('button', { type: 'button', 'class': 'enlace-boton' }, u.bloqueado ? 'Desbloquear' : 'Bloquear');
-          bloq.addEventListener('click', function () {
-            A.post('admin/usuario/bloquear', { id: u.id, bloqueado: !u.bloqueado }).then(cargarClientes).catch(fallo);
-          });
-          var rest = el('button', { type: 'button', 'class': 'enlace-boton' }, 'Código de nueva clave');
-          rest.addEventListener('click', function () {
-            A.post('admin/usuario/restablecer', { id: u.id }).then(function (x) {
-              $('restablecer-para').textContent = u.correo;
-              $('restablecer-codigo').textContent = x.codigo;
-              $('caja-restablecer').hidden = false;
-              $('caja-restablecer').scrollIntoView({ block: 'nearest' });
-            }).catch(fallo);
-          });
-          acc.appendChild(bloq);
-          acc.appendChild(rest);
-        }
-        tr.appendChild(acc);
-        etiquetar(tr, ['Nombre', 'Correo', 'Pedidos', 'Dos pasos', 'Último acceso', 'Acciones']);
-        cuerpo.appendChild(tr);
+      var lista = $('lista-clientes'), clientes = r.usuarios.filter(function (u) { return u.rol !== 'admin'; });
+      $('clientes-titulo').textContent = !clientes.length ? 'Aún no hay clientes con cuenta' : clientes.length === 1 ? '1 cliente con cuenta' : clientes.length + ' clientes con cuenta';
+      lista.textContent = '';
+      clientes.forEach(function (u) {
+        var li = el('li', { 'class': 'persona', 'data-bloqueado': String(u.bloqueado) }), quien = el('div');
+        quien.appendChild(el('strong', null, u.nombre));
+        quien.appendChild(el('span', null, u.correo));
+        li.appendChild(quien);
+        var datos = el('p');
+        datos.appendChild(el('b', null, u.pedidos === 1 ? '1 pedido' : u.pedidos + ' pedidos'));
+        datos.appendChild(document.createElement('br'));
+        datos.appendChild(document.createTextNode(u.bloqueado ? 'Cuenta bloqueada' : u.ultimoAcceso ? 'Entró ' + hace(u.ultimoAcceso) : 'No ha entrado'));
+        li.appendChild(datos);
+        var acc = el('div', { 'class': 'persona__acciones' });
+        var rest = el('button', { type: 'button', 'class': 'boton boton--borde boton--peq' }, 'Olvidó su contraseña');
+        rest.addEventListener('click', function () {
+          A.post('admin/usuario/restablecer', { id: u.id }).then(function (x) {
+            $('restablecer-para').textContent = u.nombre + ' (' + u.correo + ')';
+            $('restablecer-codigo').textContent = x.codigo;
+            $('restablecer-copiar').textContent = 'Copiar código';
+            $('caja-restablecer').hidden = false;
+            scrollTo(0, 0);
+          }).catch(fallo);
+        });
+        var bloq = el('button', { type: 'button', 'class': 'enlace-boton' }, u.bloqueado ? 'Desbloquear' : 'Bloquear');
+        bloq.addEventListener('click', function () { A.post('admin/usuario/bloquear', { id: u.id, bloqueado: !u.bloqueado }).then(cargarClientes).catch(fallo); });
+        acc.appendChild(rest); acc.appendChild(bloq);
+        li.appendChild(acc);
+        lista.appendChild(li);
       });
     }).catch(fallo);
   }
@@ -224,27 +265,84 @@
     if (navigator.clipboard) navigator.clipboard.writeText($('restablecer-codigo').textContent).then(function () { b.textContent = 'Copiado'; });
   });
 
-  // ---------- Auditoría ----------
-  function cargarAuditoria() {
+  // ---------- Actividad ----------
+  function cargarActividad() {
     return A.get('admin/auditoria').then(function (r) {
-      $('auditoria-integridad').textContent = r.integridad.ok
-        ? 'Registro íntegro: ' + r.integridad.lineas + ' eventos encadenados, ninguno alterado.'
-        : 'ALERTA: el registro fue alterado en el evento ' + r.integridad.rota + '. Revisa la Raspberry.';
-      $('auditoria-integridad').setAttribute('data-tipo', r.integridad.ok ? 'ok' : 'error');
-      var lista = $('lista-auditoria');
+      var malos = r.eventos.filter(function (e) { return /_fallo$/.test(e.evento) && Date.now() - Date.parse(e.fecha) < 86400000; }).length;
+      $('actividad-titulo').textContent = !r.integridad.ok ? 'Alguien alteró el registro' : malos ? malos + (malos === 1 ? ' intento fallido' : ' intentos fallidos') + ' en las últimas 24 horas' : 'Sin nada raro';
+      $('auditoria-integridad').textContent = !r.integridad.ok ? 'La cadena se rompe en el evento ' + r.integridad.rota + '. Cambia tus contraseñas y revisa la Raspberry.'
+        : malos ? 'Uno o dos suelen ser errores al escribir. Si son muchos con el mismo correo, avísale a esa persona.' : 'Nadie ha fallado la contraseña en las últimas 24 horas y el registro está completo.';
+      var lista = $('lista-auditoria'), ultimo = '', ul;
       lista.textContent = '';
       r.eventos.forEach(function (e) {
-        var li = el('li', { 'data-evento': e.evento });
-        li.appendChild(el('time', null, fechaHora.format(new Date(e.fecha))));
-        li.appendChild(el('strong', null, EVENTOS[e.evento] || e.evento));
-        li.appendChild(el('span', null, e.quien + (e.pedido ? ', ' + e.pedido : '') + (e.ip ? ', red ' + e.ip : '')));
-        lista.appendChild(li);
+        var f = new Date(e.fecha), k = claveDia.format(f), d = dias(e.fecha);
+        if (k !== ultimo) {
+          ultimo = k;
+          var g = el('section', { 'class': 'grupo' });
+          g.appendChild(el('h2', null, d === 0 ? 'Hoy' : d === 1 ? 'Ayer' : fechaDia.format(f)));
+          ul = el('ul', { 'class': 'actividad' });
+          g.appendChild(ul);
+          lista.appendChild(g);
+        }
+        var li = el('li', { 'data-malo': String(/_fallo$/.test(e.evento)) }), t = el('p');
+        li.appendChild(el('time', null, hora.format(f)));
+        t.appendChild(el('strong', null, e.quien && e.quien.length > 1 ? e.quien : 'Alguien'));
+        t.appendChild(document.createTextNode(' ' + (ACTIVIDAD[e.evento] || e.evento) + (e.pedido ? ' ' + e.pedido : '') + (e.evento === 'admin_pedido' && ETAPAS[e.estado] ? ' a "' + (e.estado === 'entregado' ? 'Entregado' : ETAPAS[e.estado].nombre) + '"' : '')));
+        li.appendChild(t);
+        li.appendChild(el('span', null, e.ip ? 'Red ' + e.ip : ''));
+        ul.appendChild(li);
       });
     }).catch(fallo);
   }
 
+  // ---------- Servidor ----------
+  var decimal = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
+  function peso(b) { var u = ['B', 'KB', 'MB', 'GB'], i = 0; while (b >= 1000 && i < 3) { b /= 1000; i++; } return decimal.format(b) + ' ' + u[i]; }
+  function lapso(ms) { var h = ms / 3600000; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' días'; }
+  function alcance(d) { return d === null || d > 3650 ? 'más de 10 años' : d > 730 ? 'unos ' + Math.floor(d / 365) + ' años' : d > 60 ? 'unos ' + Math.floor(d / 30) + ' meses' : 'unos ' + d + ' días'; }
+  function cargarServidor() {
+    return A.get('admin/servidor').then(function (r) {
+      $('servidor-cuerpo').hidden = false;
+      var lleno = 1 - r.disco.libre / r.disco.total, poco = r.disco.libre < 2e9 || lleno > 0.9, e = r.estimacion, mem = 1 - r.memoria.libre / r.memoria.total;
+      $('espacio-libre').textContent = peso(r.disco.libre);
+      $('espacio-total').textContent = 'libres de ' + peso(r.disco.total);
+      $('espacio-usado').style.width = (lleno * 100) + '%';
+      $('espacio-barra').setAttribute('data-mal', String(poco));
+      $('espacio-estimacion').textContent = !e.listo ? 'Estoy midiendo cuánto crece. En ' + e.faltan + (e.faltan === 1 ? ' día' : ' días') + ' te digo para cuánto alcanza.'
+        : 'Al ritmo de ahora alcanza para ' + alcance(e.dias) + (e.porDia > 100000 ? '. Crece ' + peso(e.porDia) + ' al día.' : '. Casi no crece.');
+      var filas = [
+        ['Tus datos', peso(r.datos), r.clientes + ' cuentas y ' + r.pedidos + ' pedidos, con sus copias diarias.'],
+        ['Memoria', Math.round(mem * 100) + ' % en uso', mem > 0.9 ? 'Está casi llena. Reinicia la Raspberry si la página va lenta.' : 'Tiene ' + peso(r.memoria.libre) + ' disponibles.', mem > 0.9],
+        ['Procesador', Math.round(r.carga * 100) + ' % en uso', r.carga > 0.9 ? 'Muy ocupado ahora mismo. Suele ser el antivirus o una actualización.' : 'Trabaja tranquilo.'],
+        r.temperatura !== null && ['Temperatura', decimal.format(r.temperatura) + ' °C', r.temperatura >= 75 ? 'Muy caliente. Ponla en un lugar ventilado o con disipador.' : r.temperatura >= 65 ? 'Tibia, pero normal si está trabajando.' : 'Normal.', r.temperatura >= 75],
+        r.corriente && ['Corriente', { bien: 'Estable', hubo: 'Tuvo bajones', baja: 'Muy baja' }[r.corriente], r.corriente === 'bien' ? 'El cargador da suficiente energía.' : 'Usa un cargador de 5 V y 2,5 A. Los bajones pueden dañar la microSD.', r.corriente !== 'bien'],
+        ['Encendida', 'Hace ' + lapso(Date.now() - r.encendida), 'Se reinicia sola de madrugada cuando instala parches de seguridad.'],
+        r.pagina.fecha && ['Página', 'Versión ' + r.pagina.version, 'Publicada hace ' + lapso(Date.now() - r.pagina.fecha) + '.'],
+        r.antivirus && ['Antivirus', Date.now() - r.antivirus > 7 * 864e5 ? 'Desactualizado' : 'Al día', 'Se actualizó hace ' + lapso(Date.now() - r.antivirus) + '.', Date.now() - r.antivirus > 7 * 864e5],
+        r.copia && ['Última copia', 'Hace ' + lapso(Date.now() - r.copia), 'Está en la misma microSD: guarda otra copia fuera de la Raspberry.'],
+        r.modelo && ['Equipo', r.modelo.replace(/ Model| Rev.*$/g, ''), r.sistema || '']
+      ].filter(Boolean);
+      var lista = $('salud'), males = poco ? ['Queda poco espacio'] : [];
+      lista.textContent = '';
+      filas.forEach(function (f) {
+        var li = el('li', { 'data-mal': String(!!f[3]) });
+        li.appendChild(el('span', null, f[0])); li.appendChild(el('strong', null, f[1])); li.appendChild(el('p', null, f[2]));
+        if (f[3]) males.push(f[0] + ': ' + f[1].toLowerCase());
+        lista.appendChild(li);
+      });
+      $('ind-servidor').hidden = !males.length;
+      $('servidor-titulo').textContent = males.length ? 'La Raspberry necesita atención' : 'La Raspberry está bien';
+      $('servidor-bajada').textContent = males.length ? males.join('. ') + '.' : r.temperatura === null ? 'Tiene espacio y memoria de sobra.' : 'Tiene espacio, memoria y buena temperatura.';
+    }).catch(function (err) {
+      if (err.status !== 404) return fallo(err);
+      $('servidor-cuerpo').hidden = true;
+      $('servidor-titulo').textContent = 'Falta actualizar el programa de cuentas';
+      $('servidor-bajada').textContent = 'En la Raspberry escribe: cd ~/EasyPrint3D && git pull origin main && sudo bash servidor/instalar.sh --solo-app';
+    });
+  }
+
   $('salir').addEventListener('click', function () {
-    A.post('salir').catch(function () { /* igual sale */ }).then(function () { location.replace('../cuenta.html'); });
+    confirmar().then(function () { return A.post('salir'); }).catch(function () { /* igual sale */ }).then(function () { location.replace('../cuenta.html'); });
   });
 
   // ---------- Inicio ----------
@@ -253,10 +351,15 @@
     yo = r.usuario;
     if (yo.rol !== 'admin') { location.replace('../mi-cuenta.html'); return; }
     if (!yo.dosPasos) { location.replace('../mi-cuenta.html#seguridad'); return; }
-    return Promise.all([cargarResumen(), cargarPedidos()]).then(function () {
-      $('contenido').setAttribute('aria-busy', 'false');
-    });
+    var h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: TZ }).format(new Date()));
+    $('saludo').textContent = (h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') + ', ' + yo.nombre.split(' ')[0];
+    return Promise.all([cargarResumen(), cargarPedidos()]).then(function () { $('contenido').setAttribute('aria-busy', 'false'); return cargarServidor(); });
   }).catch(fallo);
-  // Las sesiones de administrador se cierran tras 15 minutos sin uso; se refresca mientras la página está abierta y visible
-  setInterval(function () { if (!document.hidden && yo) cargarResumen().catch(fallo); }, 4 * 60 * 1000);
+
+  // Busca pedidos nuevos cada minuto, solo mientras estés usando el panel: si lo dejas quieto,
+  // la sesión de administrador se cierra sola a los 15 minutos.
+  var uso = Date.now();
+  ['pointerdown', 'pointermove', 'keydown', 'scroll'].forEach(function (n) { window.addEventListener(n, function () { uso = Date.now(); }, { passive: true }); });
+  setInterval(function () { if (!document.hidden && yo && !$('vista-servidor').hidden && Date.now() - uso < 5 * 60000) cargarServidor(); }, 10000);
+  setInterval(function () { if (!document.hidden && yo && !ficha.open && Date.now() - uso < 5 * 60000) cargarPedidos().then(cargarResumen).catch(fallo); }, 60000);
 })();

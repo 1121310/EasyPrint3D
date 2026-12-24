@@ -9,6 +9,7 @@ const path = require('node:path');
 const C = require('./cripto');
 const { Almacen } = require('./almacen');
 const { Estadisticas, diaDe } = require('./estadisticas');
+const { Sistema } = require('./sistema');
 const fs = require('node:fs');
 // En la Pi el archivo se copia junto al servidor; en el repositorio está en assets/js
 const Codigo = require(fs.existsSync(path.join(__dirname, 'pedido-codigo.js')) ? './pedido-codigo.js' : '../../assets/js/pedido-codigo.js');
@@ -69,6 +70,13 @@ function problemaClave(clave, correo) {
   if (new Set(clave).size < 5) return 'Usa más variedad de caracteres.';
   return null;
 }
+// Lugar aproximado que informa Cloudflare según la red (la ciudad solo llega con dominio propio)
+const cabecera = (v) => Buffer.from(String(v || ''), 'latin1').toString('utf8'); // las tildes llegan en UTF-8
+function lugarDe(req) {
+  const pais = /^[A-Z]{2}$/.test(req.headers['cf-ipcountry'] || '') && !['XX', 'T1'].includes(req.headers['cf-ipcountry']) ? req.headers['cf-ipcountry'] : '';
+  const c = cabecera(req.headers['cf-ipcity']).slice(0, 40);
+  return { pais, ciudad: /^[\p{L}\p{M} .'-]{2,40}$/u.test(c) ? c : '' };
+}
 const ipCorta = (ip) => String(ip).includes(':') ? String(ip).split(':').slice(0, 3).join(':') + '::' : String(ip).replace(/\.\d+$/, '.0');
 
 function crearServidor(opciones = {}) {
@@ -77,6 +85,8 @@ function crearServidor(opciones = {}) {
   const pimienta = db.claves.pimienta;
   const stats = new Estadisticas(db.dir, db.claves.datos);
   setInterval(() => { try { stats.guardar(); } catch (e) { console.error(e); } }, MIN).unref();
+  const sistema = new Sistema(db.dir);
+  setInterval(() => sistema.medir(), 60 * MIN).unref();
   const lim = new Limites();
   const pasos2fa = new Map(); // fichas temporales entre la contraseña y el código de 2 pasos
 
@@ -118,7 +128,7 @@ function crearServidor(opciones = {}) {
   function nuevaSesion(res, req, usuario) {
     const tok = C.ficha(32);
     const s = { usuario: usuario.id, creada: Date.now(), vista: Date.now(), csrf: C.ficha(24),
-      ip: ipCorta(req.ip), agente: texto(req.headers['user-agent'], 120) };
+      ip: ipCorta(req.ip), agente: texto(req.headers['user-agent'], 200), lugar: lugarDe(req) };
     D.sesiones[C.sha256(tok)] = s;
     usuario.ultimoAcceso = new Date().toISOString();
     db.guardar();
@@ -311,9 +321,18 @@ function crearServidor(opciones = {}) {
 
   ruta('GET', '/api/sesiones', { sesion: true }, ({ ses }) => ({
     sesiones: Object.entries(D.sesiones).filter(([, s]) => s.usuario === ses.u.id)
-      .map(([h, s]) => ({ id: h.slice(0, 10), creada: s.creada, vista: s.vista, ip: s.ip, agente: s.agente, actual: h === ses.hash }))
+      .map(([h, s]) => ({ id: h.slice(0, 10), creada: s.creada, vista: s.vista, lugar: s.lugar || null, agente: s.agente, actual: h === ses.hash }))
       .sort((a, b) => b.vista - a.vista)
   }));
+
+  ruta('POST', '/api/sesiones/cerrar', { sesion: true }, ({ ses, cuerpo }) => {
+    const id = texto(cuerpo.id, 10);
+    const h = id.length === 10 && Object.keys(D.sesiones).find((x) => x.startsWith(id) && D.sesiones[x].usuario === ses.u.id && x !== ses.hash);
+    if (!h) falla(404, 'Esa sesión ya no está abierta.');
+    delete D.sesiones[h];
+    db.guardar();
+    return { ok: true };
+  });
 
   ruta('POST', '/api/sesiones/cerrar-otras', { sesion: true }, ({ ses }) => {
     cerrarSesionesDe(ses.u.id, ses.hash);
@@ -369,7 +388,7 @@ function crearServidor(opciones = {}) {
     if (ses && ses.u.rol === 'admin') return { ok: true }; // tus propias visitas no cuentan
     if (!lim.permitir('visita:' + req.ip, 60, 10 * MIN)) return { ok: true };
     stats.registrar({ pagina: cuerpo.pagina, evento: cuerpo.evento, referente: texto(cuerpo.referente, 300), ip: req.ip,
-      ua: req.headers['user-agent'], pais: req.headers['cf-ipcountry'], ciudad: req.headers['cf-ipcity'], host: req.headers.host });
+      ua: req.headers['user-agent'], pais: req.headers['cf-ipcountry'], ciudad: cabecera(req.headers['cf-ipcity']), host: req.headers.host });
     return { ok: true };
   });
 
@@ -452,6 +471,8 @@ function crearServidor(opciones = {}) {
     r.cuentasNuevas = Object.values(D.usuarios).filter((u) => u.rol !== 'admin' && diaDe(Date.parse(u.creado)) >= desde).length;
     return r;
   });
+
+  ruta('GET', '/api/admin/servidor', { admin: true }, () => ({ ...sistema.info(), clientes: Object.keys(D.usuarios).length, pedidos: Object.keys(D.pedidos).length }));
 
   ruta('GET', '/api/admin/auditoria', { admin: true }, () => {
     const nombres = Object.fromEntries(Object.values(D.usuarios).map((u) => [u.id, u.correo]));

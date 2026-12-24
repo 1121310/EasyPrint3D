@@ -10,17 +10,18 @@
   <meta name="theme-color" content="#F5F5F6">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css?v=2026122402">
-  <link rel="stylesheet" href="assets/css/cuenta.css?v=2026122402">
-  <script src="assets/js/mantenimiento.js?v=2026122402"></script>
-  <script src="assets/js/filamento.js?v=2026122402"></script>
-  <script src="assets/js/seguridad.js?v=2026122402"></script>
-  <script src="assets/js/config.js?v=2026122402" defer></script>
-  <script src="assets/js/main.js?v=2026122402" defer></script>
-  <script src="assets/js/pedido-codigo.js?v=2026122402" defer></script>
-  <script src="assets/js/api.js?v=2026122402" defer></script>
-  <script src="assets/js/mi-cuenta.js?v=2026122402" defer></script>
-  <script src="assets/js/visitas.js?v=2026122402" defer></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=2026122404">
+  <link rel="stylesheet" href="assets/css/cuenta.css?v=2026122404">
+  <script src="assets/js/mantenimiento.js?v=2026122404"></script>
+  <script src="assets/js/filamento.js?v=2026122404"></script>
+  <script src="assets/js/seguridad.js?v=2026122404"></script>
+  <script src="assets/js/config.js?v=2026122404" defer></script>
+  <script src="assets/js/main.js?v=2026122404" defer></script>
+  <script src="assets/js/pedido-codigo.js?v=2026122404" defer></script>
+  <script src="assets/js/api.js?v=2026122404" defer></script>
+  <script src="assets/js/qr.js?v=2026122404" defer></script>
+  <script src="assets/js/mi-cuenta.js?v=2026122404" defer></script>
+  <script src="assets/js/visitas.js?v=2026122404" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -93,7 +94,7 @@
     <!-- Datos -->
     <section class="contenedor seccion-cuenta" id="datos" aria-labelledby="datos-titulo" hidden>
       <div class="seccion-cuenta__cabeza"><h1 id="datos-titulo">Datos de envío</h1></div>
-      <p class="seccion-cuenta__texto">Los escribimos por ti cada vez que cotices. Quedan cifrados en nuestro servidor.</p>
+      <p class="seccion-cuenta__texto">Los escribimos por ti cada vez que cotices.</p>
       <form class="tarjeta-form" id="form-perfil" novalidate>
         <div class="campos">
           <div class="campo"><label for="perfil-nombre">Nombre</label><input type="text" id="perfil-nombre" maxlength="60" autocomplete="name"></div>
@@ -109,14 +110,7 @@
     <!-- Seguridad -->
     <section class="contenedor seccion-cuenta" id="seguridad" aria-labelledby="seguridad-titulo" hidden>
       <div class="seccion-cuenta__cabeza"><h1 id="seguridad-titulo">Seguridad</h1></div>
-
-      <div class="escudo" id="escudo">
-        <div id="escudo-relleno"></div>
-        <div>
-          <h2 id="escudo-titulo">Nivel de protección</h2>
-          <ul class="escudo__lista" id="escudo-lista"></ul>
-        </div>
-      </div>
+      <p class="seccion-cuenta__texto" id="seguro">Tus datos están seguros.</p>
 
       <div class="rejilla-seguridad">
         <article class="tarjeta-form" aria-labelledby="dos-pasos-titulo">
@@ -127,15 +121,19 @@
             <button class="boton" type="button" id="dos-pasos-iniciar">Activar</button>
           </div>
           <div id="dos-pasos-configurar" hidden>
-            <ol class="vista__pasos">
-              <li>Abre Google Authenticator, Microsoft Authenticator o Authy y toca "Agregar" → "Ingresar clave de configuración".</li>
-              <li>Escribe esta clave (tipo: basada en tiempo):</li>
-            </ol>
-            <p class="clave-secreta" id="dos-pasos-secreto"></p>
-            <p><a class="enlace" id="dos-pasos-uri" href="#">Abrir directamente en la app del celular</a></p>
+            <div class="qr">
+              <svg id="dos-pasos-qr" role="img" aria-label="Código QR para tu app de autenticación" shape-rendering="crispEdges"></svg>
+              <ol>
+                <li>Abre Google Authenticator, Microsoft Authenticator o Authy en tu celular.</li>
+                <li>Toca agregar y escanea este código.</li>
+                <li>Escribe aquí los 6 números que te muestra.</li>
+              </ol>
+            </div>
+            <p class="qr__celular"><a class="boton boton--borde boton--peq" id="dos-pasos-uri" href="#">Abrir en la app de este celular</a></p>
+            <details class="qr__manual"><summary>No puedo escanearlo</summary><p>Elige "ingresar clave de configuración" en la app y escribe esta:</p><p class="clave-secreta" id="dos-pasos-secreto"></p></details>
             <form id="form-dos-pasos-activar" novalidate>
               <div class="campo">
-                <label for="activar-codigo">3. Escribe el código de 6 números que muestra la app</label>
+                <label for="activar-codigo">Los 6 números de la app</label>
                 <input class="codigo-grande" type="text" id="activar-codigo" maxlength="7" inputmode="numeric" autocomplete="one-time-code">
               </div>
               <p class="mensaje" id="activar-mensaje" role="alert"></p>
@@ -170,7 +168,7 @@
 
       <article class="tarjeta-form" aria-labelledby="sesiones-titulo">
         <div class="seccion-cuenta__cabeza">
-          <h2 id="sesiones-titulo">Dónde tienes la sesión abierta</h2>
+          <h2 id="sesiones-titulo">Dónde tienes tu cuenta abierta</h2>
           <button class="boton boton--borde boton--peq" type="button" id="cerrar-otras">Cerrar las demás</button>
         </div>
         <ul class="sesiones" id="lista-sesiones"></ul>

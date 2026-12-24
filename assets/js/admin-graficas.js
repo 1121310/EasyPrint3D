@@ -89,8 +89,8 @@
       return { nombre: f, valor: d.visitantes, detalle: num.format(d.visitantes) + ' visitantes, ' + num.format(d.vistas) + ' páginas vistas' };
     }), 'Visitantes por día, últimos ' + r.dias + ' días', Math.max(1, Math.ceil(r.dias / Math.max(3, Math.floor(W / 80)))));
     columnas('graf-horas', r.horas.map(function (v, h) {
-      return { nombre: h + ':00 a ' + h + ':59', corto: h + ' h', valor: v, detalle: num.format(v) + ' páginas vistas' };
-    }), 'Páginas vistas por hora del día', W < 600 ? 6 : 3);
+      return { nombre: (h % 12 || 12) + (h < 12 ? ' a. m.' : ' p. m.'), corto: (h % 12 || 12) + (h < 12 ? ' a. m.' : ' p. m.'), valor: v, detalle: num.format(v) + ' páginas vistas' };
+    }), 'Páginas vistas por hora del día, hora de Bogotá', W < 600 ? 6 : 3);
   }
 
   function pintar(r) {
@@ -98,13 +98,19 @@
     $('est-visitantes').textContent = num.format(r.visitantes);
     $('est-vistas').textContent = num.format(r.vistas);
     $('est-envios').textContent = num.format(r.embudo.envio);
-    $('est-conversion').textContent = r.visitantes ? pct.format(r.embudo.envio / r.visitantes) : '–';
+    $('est-conversion').textContent = r.visitantes ? pct.format(r.embudo.envio / r.visitantes) : '0 %';
     $('est-cuentas').textContent = num.format(r.cuentasNuevas);
     $('est-rutas').textContent = num.format(r.rutas);
     var c = r.visitantesAntes ? (r.visitantes - r.visitantesAntes) / r.visitantesAntes : null;
     $('est-cambio').textContent = c === null ? '' : (c >= 0 ? '+' : '−') + pct.format(Math.abs(c)) + ' frente a los ' + r.dias + ' días anteriores';
     $('est-nota').textContent = (r.desde ? 'Midiendo desde el ' + dia.format(new Date(r.desde + 'T12:00:00Z')) + '. ' : '') +
       'Quien vuelve otro día cuenta de nuevo. Tus visitas como administrador no cuentan.';
+    // Lo importante, en una frase
+    $('est-frase').textContent = r.visitantes ? num.format(r.visitantes) + (r.visitantes === 1 ? ' visitante y ' : ' visitantes y ') + num.format(r.embudo.envio) + (r.embudo.envio === 1 ? ' cotización' : ' cotizaciones') : 'Aún no hay visitas en este periodo';
+    var pico = r.horas.indexOf(Math.max.apply(null, r.horas)), f1 = r.fuentes[0];
+    var hora = function (h) { return (h % 12 || 12) + (h < 12 ? ' a. m.' : ' p. m.'); };
+    $('est-bajada').textContent = !r.visitantes ? 'Abre la página desde un celular sin iniciar sesión para probar.' :
+      (f1.nombre === 'Directo' ? 'Llegan sobre todo escribiendo la dirección' : 'Llegan sobre todo desde ' + f1.nombre) + ', con más movimiento a las ' + hora(pico);
     var e = r.embudo, de = function (a, b, t) { return b ? pct.format(a / b) + ' ' + t : ''; };
     barras('graf-embudo', [
       { nombre: 'Visitaron la página', valor: r.visitantes },

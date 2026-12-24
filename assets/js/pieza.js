@@ -89,7 +89,7 @@
 
   var reducir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var nombre = 'florero', cuerpo = malla(hacer(nombre), idx);
-  var avance = reducir ? 1 : 0.04, giro = 0.5, elev = 0.36, auto = !reducir, visible = true, antes = 0, color = [1, 0.76, 0.1], pendiente = 0;
+  var tope = 1, mira = 0, miraMeta = 0, avance = reducir ? 1 : 0.04, giro = 0.5, elev = 0.36, auto = !reducir, visible = true, antes = 0, color = [1, 0.76, 0.1], pendiente = 0;
   var barra = document.getElementById('capa'), rotulo = document.getElementById('capa-texto');
 
   function leerColor() {
@@ -105,7 +105,7 @@
     if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; }
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
-    var q = PIEZAS[nombre], asp = w / h, f = 2.95 * Math.min(1, asp * 1.02), cg = cose(giro), sg = seno(giro), ce = cose(elev), se = seno(elev);
+    var q = PIEZAS[nombre], asp = w / h, f = 2.95 * Math.min(1, asp * 1.02), cg = cose(giro), sg = seno(giro), ce = cose(elev + mira), se = seno(elev + mira);
     var P = new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, -1.1, -1, 0, 0, -1.05, 0]);
     var V = new Float32Array([cg, se * sg, -ce * sg, 0, 0, ce, se, 0, sg, -se * cg, ce * cg, 0, 0, -0.66 * ce, -5.1 - 0.66 * se, 1]);
     gl.uniformMatrix4fv(U.m, false, mult(P, V));
@@ -123,7 +123,7 @@
   function cuadro(t) {
     pendiente = 0;
     var dt = Math.min(0.05, (t - antes) / 1000 || 0); antes = t;
-    if (auto) { giro += dt * 0.22; if (avance < 1) avance = Math.min(1, avance + dt / 16); }
+    if (auto) { giro += dt * 0.22; if (avance < tope) avance = Math.min(tope, avance + dt / (tope < 1 ? 5 : 16)); mira += (miraMeta - mira) * 0.06; }
     dibujar();
     if (auto && visible && !document.hidden) pedir();
   }
@@ -142,6 +142,9 @@
   lienzo.addEventListener('pointerdown', function (e) { agarre = [e.clientX, giro]; lienzo.setPointerCapture(e.pointerId); });
   lienzo.addEventListener('pointermove', function (e) { if (agarre) { giro = agarre[1] - (e.clientX - agarre[0]) * 0.009; pedir(); } });
   ['pointerup', 'pointercancel'].forEach(function (n) { lienzo.addEventListener(n, function () { agarre = null; }); });
+  if (!reducir) window.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') miraMeta = (e.clientY / innerHeight - 0.5) * 0.3; }, { passive: true });
+  // Para "Ver mi pedido": la pieza se imprime solo hasta la etapa en que va
+  window.EPPieza = Object.freeze({ imprimirHasta: function (v) { tope = Math.min(1, Math.max(0.05, v)); avance = reducir ? tope : 0.02; auto = !reducir; visible = true; pedir(); } });
   document.addEventListener('filamento', leerColor);
   document.addEventListener('visibilitychange', pedir);
   window.addEventListener('resize', pedir);

@@ -295,3 +295,37 @@ test('estadísticas: cualquiera suma visitas, solo el administrador las ve', asy
   assert.equal(srv.stats.resumen(7).visitantes, 1);
   assert.equal((await n.pedir('GET', '/api/admin/estadisticas?dias=7')).status, 401);
 });
+
+test('el QR de dos pasos se dibuja bien y sin servicios externos', () => {
+  const Q = require('../assets/js/qr.js');
+  const m = Q.generar('otpauth://totp/EasyPrint%203D%3Aa%40b.co?secret=JBSWY3DPEHPK3PXP&issuer=EasyPrint%203D');
+  assert.equal(m.length, 37);
+  const huella = require('node:crypto').createHash('sha256').update(m.map((r) => r.map(Number).join('')).join('')).digest('hex').slice(0, 16);
+  assert.equal(huella, '61cb9d846f863262', 'cambió el dibujo: vuelve a comprobarlo con un lector de QR');
+  assert.throws(() => Q.generar('x'.repeat(400)));
+});
+
+test('servidor: estima el espacio y solo el administrador lo ve', async () => {
+  const { estimar, Sistema } = require('../servidor/app/sistema');
+  const dias = {};
+  for (let i = 1; i <= 20; i++) dias['2026-11-' + String(i).padStart(2, '0')] = 5e9 + i * 1e7;
+  assert.deepEqual(estimar(dias, 1e9), { listo: true, porDia: 1e7, dias: 100 });
+  assert.equal(estimar({ '2026-11-01': 1 }, 1e9).listo, false);
+  const i = new Sistema(dir).info();
+  assert.ok(i.disco.total > i.disco.libre && i.memoria.total > 0);
+  assert.equal((await navegador().pedir('GET', '/api/admin/servidor')).status, 401);
+});
+test('sesiones: muestra el lugar, sin la IP, y se cierran una por una', async () => {
+  const a = navegador(), b = navegador();
+  await a.pedir('POST', '/api/registro', { nombre: 'Viajera', correo: 'viajera@correo.co', clave: CLAVE, acepta: true }, { 'cf-ipcountry': 'CO', 'cf-ipcity': Buffer.from('Bogotá').toString('latin1') });
+  await b.pedir('POST', '/api/entrar', { correo: 'viajera@correo.co', clave: CLAVE }, { 'cf-ipcountry': '<b>', 'cf-ipcity': '<script>' });
+  let r = await a.pedir('GET', '/api/sesiones');
+  assert.deepEqual(r.j.sesiones.find((s) => s.actual).lugar, { pais: 'CO', ciudad: 'Bogotá' });
+  const otra = r.j.sesiones.find((s) => !s.actual);
+  assert.deepEqual(otra.lugar, { pais: '', ciudad: '' });
+  assert.ok(!('ip' in otra));
+  assert.equal((await navegador().pedir('POST', '/api/sesiones/cerrar', { id: otra.id })).status, 401);
+  assert.equal((await a.pedir('POST', '/api/sesiones/cerrar', { id: otra.id })).status, 200);
+  r = await b.pedir('GET', '/api/sesion');
+  assert.equal(r.j.sesion, false);
+});
