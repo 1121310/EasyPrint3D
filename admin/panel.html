@@ -10,23 +10,23 @@
   <meta name="theme-color" content="#0A0C0B">
   <link rel="icon" type="image/png" href="../assets/img/favicon.png">
   <link rel="preload" href="../assets/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../assets/css/site.css?v=2026122408">
-  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122408">
-  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122408">
-  <script src="../assets/js/mantenimiento.js?v=2026122408"></script>
-  <script src="../assets/js/seguridad.js?v=2026122408"></script>
-  <script src="../assets/js/config.js?v=2026122408" defer></script>
-  <script src="../assets/js/main.js?v=2026122408" defer></script>
-  <script src="../assets/js/pedido-codigo.js?v=2026122408" defer></script>
-  <script src="../assets/js/api.js?v=2026122408" defer></script>
-  <script src="../assets/js/admin-graficas.js?v=2026122408" defer></script>
-  <script src="../assets/js/admin-panel.js?v=2026122408" defer></script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=2026122409">
+  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122409">
+  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122409">
+  <script src="../assets/js/mantenimiento.js?v=2026122409"></script>
+  <script src="../assets/js/seguridad.js?v=2026122409"></script>
+  <script src="../assets/js/config.js?v=2026122409" defer></script>
+  <script src="../assets/js/main.js?v=2026122409" defer></script>
+  <script src="../assets/js/pedido-codigo.js?v=2026122409" defer></script>
+  <script src="../assets/js/api.js?v=2026122409" defer></script>
+  <script src="../assets/js/admin-graficas.js?v=2026122409" defer></script>
+  <script src="../assets/js/admin-panel.js?v=2026122409" defer></script>
 </head>
 <body class="pagina-panel">
   <a class="salto" href="#contenido">Saltar al contenido</a>
 
   <aside class="lateral">
-    <a class="marca" href="../index.html" aria-label="EasyPrint 3D, inicio"><span><b id="quien-soy">easyprint</b>@raspi</span></a>
+    <a class="marca" href="../index.html" aria-label="EasyPrint 3D, inicio"><span><b id="quien-soy">easyprint</b></span></a>
     <div class="lateral__tabs" role="tablist" aria-label="Secciones del panel" id="pestanas">
       <button type="button" role="tab" id="tab-pedidos" aria-controls="vista-pedidos" aria-selected="true">Pedidos<span id="ind-pendientes" class="globito" hidden></span></button>
       <button type="button" role="tab" id="tab-mensajes" aria-controls="vista-mensajes" aria-selected="false" tabindex="-1">Mensajes<span id="ind-mensajes" class="globito" hidden></span></button>
@@ -53,7 +53,6 @@
 
     <!-- Pedidos -->
     <section id="vista-pedidos" role="tabpanel" aria-labelledby="tab-pedidos">
-      <p class="orden" aria-hidden="true">pedidos --por-hacer</p>
       <div class="panel__cabeza">
         <div><p class="panel__saludo" id="saludo"></p><h1 id="pendientes">Pedidos</h1></div>
         <button class="boton" type="button" id="pedido-nuevo">Agregar pedido</button>
@@ -70,7 +69,6 @@
 
     <!-- Mensajes -->
     <section id="vista-mensajes" role="tabpanel" aria-labelledby="tab-mensajes" hidden>
-      <p class="orden" aria-hidden="true">mensajes</p>
       <h1>Mensajes del equipo</h1>
       <p class="panel__bajada" id="mensajes-bajada"></p>
       <div class="charla">
@@ -91,7 +89,6 @@
 
     <!-- Equipo -->
     <section id="vista-equipo" role="tabpanel" aria-labelledby="tab-equipo" hidden>
-      <p class="orden" aria-hidden="true">equipo --permisos</p>
       <h1 id="equipo-titulo">Equipo</h1>
       <p class="panel__bajada">Cada persona entra con su propia cuenta, ve solo lo que marques y todo lo que haga queda en Actividad.</p>
       <ul class="equipo" id="lista-equipo"></ul>
@@ -107,7 +104,6 @@
 
     <!-- Visitas -->
     <section id="vista-estadisticas" role="tabpanel" aria-labelledby="tab-estadisticas" hidden>
-      <p class="orden" aria-hidden="true">visitas --resumen</p>
       <div class="panel__cabeza">
         <div><h1 id="est-frase">Visitas</h1><p class="panel__bajada" id="est-bajada"></p></div>
         <div class="campo"><label for="periodo">Periodo</label><select id="periodo"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option><option value="365">Último año</option></select></div>
@@ -139,7 +135,6 @@
 
     <!-- Clientes -->
     <section id="vista-clientes" role="tabpanel" aria-labelledby="tab-clientes" hidden>
-      <p class="orden" aria-hidden="true">clientes --lista</p>
       <h1 id="clientes-titulo">Clientes</h1>
       <div class="codigo-restablecer" id="caja-restablecer" role="status" hidden>
         <p>Envíale este código a <strong id="restablecer-para"></strong> por un canal privado. Sirve una sola vez, durante 30 minutos.</p>
@@ -151,7 +146,6 @@
 
     <!-- Actividad -->
     <section id="vista-auditoria" role="tabpanel" aria-labelledby="tab-auditoria" hidden>
-      <p class="orden" aria-hidden="true">tail -f actividad.log</p>
       <h1 id="actividad-titulo">Actividad</h1>
       <p class="panel__bajada" id="auditoria-integridad"></p>
       <form class="grupo ajustes" id="form-ajustes" novalidate>
@@ -172,7 +166,6 @@
 
     <!-- Servidor -->
     <section id="vista-servidor" role="tabpanel" aria-labelledby="tab-servidor" hidden>
-      <p class="orden" aria-hidden="true">htop</p>
       <h1 id="servidor-titulo">Servidor</h1>
       <p class="panel__bajada" id="servidor-bajada"></p>
       <div id="servidor-cuerpo">

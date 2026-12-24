@@ -51,7 +51,7 @@
   function torre() {
     var rojo = senal.males.length || !senal.integridad, ambar = senal.tarde > 0;
     $('torre').setAttribute('data-estado', rojo ? 'rojo' : ambar ? 'ambar' : 'verde');
-    $('torre-marca').textContent = rojo ? '[FALLA]' : ambar ? '[AVISO]' : '[  OK  ]';
+    $('torre-marca').textContent = rojo ? 'Falla' : ambar ? 'Aviso' : 'Todo bien';
     $('torre-titulo').textContent = rojo ? 'Requiere atención' : ambar ? 'Hay pedidos atrasados' : 'Taller en marcha';
     $('torre-texto').textContent = !senal.integridad ? 'Alguien alteró el registro' : senal.males.length ? senal.males[0] : ambar ? senal.tarde + ' sin respuesta' : senal.hacer ? senal.hacer + ' por atender' : 'Nada pendiente';
   }
@@ -371,7 +371,7 @@
       var ul = $('canales'); ul.textContent = '';
       canales.forEach(function (c) {
         var li = el('li'), b = el('button', { type: 'button', 'aria-current': String(c.id === canal) });
-        b.appendChild(el('strong', null, (c.id === 'todos' ? '#' : '@') + c.nombre + (c.salio ? ' (ya no está)' : '')));
+        b.appendChild(el('strong', null, c.nombre + (c.salio ? ' (ya no está)' : '')));
         b.appendChild(el('span', null, c.ultimo ? c.ultimo.nombre.split(' ')[0] + ': ' + c.ultimo.texto : 'Sin mensajes'));
         if (c.nuevos) b.appendChild(el('em', null, String(c.nuevos)));
         b.addEventListener('click', function () { canal = c.id; hilo = []; $('mensaje-error').textContent = ''; abrirMensajes(); });
@@ -382,7 +382,7 @@
   function pintarHilo(abajo) {
     var caja = $('hilo-mensajes'), c = canales.filter(function (x) { return x.id === canal; })[0], dia = '';
     var pegado = abajo || caja.scrollHeight - caja.scrollTop - caja.clientHeight < 60;
-    $('charla-titulo').textContent = c ? (canal === 'todos' ? '#' : '@') + c.nombre : '';
+    $('charla-titulo').textContent = c ? c.nombre : '';
     $('form-mensaje').hidden = !!(c && c.salio);
     caja.textContent = '';
     if (hayMas) { var m = el('button', { type: 'button', 'class': 'enlace-boton' }, 'Ver anteriores'); m.addEventListener('click', function () { traer(hilo[0].n); }); caja.appendChild(m); }
@@ -390,7 +390,7 @@
     hilo.forEach(function (x) {
       var f = new Date(x.fecha), k = claveDia.format(f), p = el('p', { 'data-mio': String(x.mio) });
       if (k !== dia) { dia = k; caja.appendChild(el('p', { 'class': 'charla__dia' }, dias(x.fecha) === 0 ? 'Hoy' : dias(x.fecha) === 1 ? 'Ayer' : fechaDia.format(f))); }
-      p.appendChild(el('time', null, hora.format(f))); p.appendChild(el('b', null, '<' + x.nombre.split(' ')[0] + '>'));
+      p.appendChild(el('time', null, hora.format(f))); p.appendChild(el('b', null, x.nombre.split(' ')[0]));
       var t = el('span'); // los códigos de pedido se pueden tocar
       x.texto.split(/(\bEP-[A-Z0-9]{5}-[A-Z0-9]{5}\b)/).forEach(function (parte, i) {
         var ped = i % 2 && pedidos.filter(function (q) { return q.codigo === parte; })[0];
@@ -452,7 +452,7 @@
       r.equipo.forEach(function (p) {
         var li = el('li', { 'class': 'grupo' }), h = el('h2', null, p.nombre), acc = el('div', { 'class': 'botones' });
         li.appendChild(h); li.appendChild(el('p', { 'class': 'grupo__ayuda' }, p.correo));
-        li.appendChild(el('p', { 'class': 'equipo__estado', 'data-ok': String(p.dosPasos && !p.bloqueado) }, p.bloqueado ? '[BLOQUEADA] No puede entrar' : !p.dosPasos ? '[FALTA] Tiene que activar la verificación en dos pasos en su cuenta' : p.conectado ? '[EN LÍNEA]' : '[  OK  ] ' + (p.ultimoAcceso ? 'Entró ' + hace(p.ultimoAcceso) : 'No ha entrado')));
+        li.appendChild(el('p', { 'class': 'equipo__estado', 'data-ok': String(p.dosPasos && !p.bloqueado) }, p.bloqueado ? 'Bloqueada. No puede entrar' : !p.dosPasos ? 'Falta: tiene que activar la verificación en dos pasos en su cuenta' : p.conectado ? 'En línea' : (p.ultimoAcceso ? 'Entró ' + hace(p.ultimoAcceso) : 'No ha entrado')));
         li.appendChild(el('p', null, 'Puede: ' + (p.permisos.map(function (k) { return TEXTOS[k][0].toLowerCase(); }).join(', ') || 'solo mensajes') + '.'));
         [['Cambiar permisos', function () { formEquipo(p); $('form-equipo').scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' }); $('equipo-clave').focus({ preventScroll: true }); }],
           ['Escribirle', function () { canal = p.id; pestana('mensajes'); }],
