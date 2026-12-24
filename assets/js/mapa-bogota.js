@@ -263,7 +263,11 @@
     } else animarRuta(dir);
   }
 
-  form.addEventListener('submit', function (e) { e.preventDefault(); trazar($('ruta-direccion').value); });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    trazar($('ruta-direccion').value);
+    if (window.EPVisita) window.EPVisita.evento('ruta'); // solo cuenta que se usó; la dirección no se envía
+  });
   $('ruta-ciudad').addEventListener('click', function () {
     $('ruta-resultado').hidden = true;
     $('mapa-insignia').hidden = true;

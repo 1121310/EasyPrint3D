@@ -1,0 +1,44 @@
+[Unit]
+Description=EasyPrint 3D: cuentas, pedidos y estadísticas (solo dentro de la Pi)
+After=network.target
+
+[Service]
+User=ep3d-web
+Group=ep3d-web
+Environment=NODE_ENV=production EP3D_DATOS=/var/lib/easyprint3d-web EP3D_PUERTO=8090
+ExecStart=/usr/bin/node /opt/easyprint3d/app/servidor.js
+Restart=always
+RestartSec=3
+StateDirectory=easyprint3d-web
+StateDirectoryMode=0700
+UMask=0077
+MemoryHigh=220M
+MemoryMax=320M
+TasksMax=40
+# Encierro: solo escribe en su carpeta y solo habla dentro de la propia Pi
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

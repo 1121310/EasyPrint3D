@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Mi cuenta | EasyPrint 3D</title>
+  <meta name="theme-color" content="#E8EBEE">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/cuenta.css">
+  <script src="assets/js/mantenimiento.js"></script>
+  <script src="assets/js/seguridad.js"></script>
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/pedido-codigo.js" defer></script>
+  <script src="assets/js/api.js" defer></script>
+  <script src="assets/js/mi-cuenta.js" defer></script>
+  <script src="assets/js/visitas.js" defer></script>
+</head>
+<body>
+  <a class="salto" href="#contenido">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
+        <img src="assets/img/logo.png" alt="" width="30" height="36">
+        <span>EasyPrint 3D</span>
+      </a>
+      <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+      <ul class="menu" id="menu">
+        <li><a href="index.html#materiales">Materiales</a></li>
+        <li><a href="index.html#envios">Envíos</a></li>
+        <li><a href="mi-cuenta.html" aria-current="page">Mi cuenta</a></li>
+        <li><a class="boton boton--peq" href="cotizar.html">Cotizar</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <main id="contenido" class="tablero" aria-busy="true">
+    <div class="tablero__cabeza">
+      <div class="contenedor tablero__cabeza-fila">
+        <div>
+          <p class="tablero__hola" id="hola">Cargando tu cuenta…</p>
+          <p class="tablero__correo" id="correo-usuario"></p>
+        </div>
+        <div class="tablero__acciones">
+          <a class="boton boton--borde boton--peq" id="ir-panel" href="admin/panel.html" hidden>Panel de administración</a>
+          <button class="boton boton--borde boton--peq" type="button" id="salir">Cerrar sesión</button>
+        </div>
+      </div>
+      <nav class="contenedor secciones-cuenta" aria-label="Secciones de tu cuenta">
+        <a href="#pedidos" data-seccion="pedidos" aria-current="true">Pedidos y envíos</a>
+        <a href="#datos" data-seccion="datos">Datos de envío</a>
+        <a href="#seguridad" data-seccion="seguridad">Seguridad</a>
+      </nav>
+    </div>
+
+    <p class="contenedor aviso-cuenta" id="aviso" role="status" hidden></p>
+
+    <!-- Pedidos -->
+    <section class="contenedor seccion-cuenta" id="pedidos" aria-labelledby="pedidos-titulo">
+      <div class="seccion-cuenta__cabeza">
+        <h1 id="pedidos-titulo">Pedidos y envíos</h1>
+        <a class="boton boton--peq" href="cotizar.html">Nueva cotización</a>
+      </div>
+      <div class="resumen-pedidos" id="resumen-pedidos" hidden>
+        <div><strong id="cuenta-activos">0</strong><span>en proceso</span></div>
+        <div><strong id="cuenta-camino">0</strong><span>en camino</span></div>
+        <div><strong id="cuenta-entregados">0</strong><span>entregados</span></div>
+      </div>
+      <ul class="lista-pedidos" id="lista-pedidos" aria-live="polite"></ul>
+      <div class="vacio" id="sin-pedidos" hidden>
+        <svg viewBox="0 0 120 80" width="120" height="80" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2"><path d="M30 70h60"/><path d="M38 64h44" opacity=".8"/><path d="M44 58h32" opacity=".6"/><path d="M50 52h20" opacity=".4"/></g>
+          <path d="M58 20h4v18h-4z" fill="currentColor"/><path d="M52 14h16v6H52z" fill="currentColor"/>
+        </svg>
+        <h2>Aún no tienes pedidos guardados</h2>
+        <p>Cotiza tu primera pieza con la sesión abierta y quedará aquí sola, o agrega el código de una cotización que ya enviaste.</p>
+      </div>
+
+      <form class="vincular" id="form-vincular" novalidate>
+        <div class="campo">
+          <label for="vincular-codigo">¿Tienes un código de pedido? Agrégalo a tu cuenta</label>
+          <div class="rastreo__fila">
+            <input type="text" id="vincular-codigo" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EP-XXXXX-XXXXX">
+            <button class="boton" type="submit">Agregar</button>
+          </div>
+          <span class="mensaje" id="vincular-mensaje" role="alert"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- Datos -->
+    <section class="contenedor seccion-cuenta" id="datos" aria-labelledby="datos-titulo" hidden>
+      <div class="seccion-cuenta__cabeza"><h1 id="datos-titulo">Datos de envío</h1></div>
+      <p class="seccion-cuenta__texto">Con estos datos llenamos la cotización por ti. Se guardan cifrados en nuestro servidor y nunca se comparten.</p>
+      <form class="tarjeta-form" id="form-perfil" novalidate>
+        <div class="campos">
+          <div class="campo"><label for="perfil-nombre">Nombre</label><input type="text" id="perfil-nombre" maxlength="60" autocomplete="name"></div>
+          <div class="campo"><label for="perfil-telefono">Celular <span class="opcional">(opcional)</span></label><input type="tel" id="perfil-telefono" maxlength="20" autocomplete="tel-national" inputmode="tel"></div>
+          <div class="campo"><label for="perfil-ciudad">Ciudad <span class="opcional">(opcional)</span></label><input type="text" id="perfil-ciudad" maxlength="60" autocomplete="address-level2"></div>
+          <div class="campo"><label for="perfil-direccion">Dirección <span class="opcional">(opcional)</span></label><input type="text" id="perfil-direccion" maxlength="120" autocomplete="street-address"></div>
+        </div>
+        <p class="mensaje" id="perfil-mensaje" role="status"></p>
+        <button class="boton" type="submit">Guardar datos</button>
+      </form>
+    </section>
+
+    <!-- Seguridad -->
+    <section class="contenedor seccion-cuenta" id="seguridad" aria-labelledby="seguridad-titulo" hidden>
+      <div class="seccion-cuenta__cabeza"><h1 id="seguridad-titulo">Seguridad</h1></div>
+
+      <div class="escudo" id="escudo">
+        <div class="escudo__medidor" aria-hidden="true"><span id="escudo-relleno"></span></div>
+        <div>
+          <h2 id="escudo-titulo">Nivel de protección</h2>
+          <ul class="escudo__lista" id="escudo-lista"></ul>
+        </div>
+      </div>
+
+      <div class="rejilla-seguridad">
+        <article class="tarjeta-form" aria-labelledby="dos-pasos-titulo">
+          <h2 id="dos-pasos-titulo">Verificación en dos pasos</h2>
+          <p id="dos-pasos-estado" class="seccion-cuenta__texto"></p>
+          <div id="dos-pasos-apagado" hidden>
+            <p class="seccion-cuenta__texto">Aunque alguien sepa tu contraseña, sin tu celular no puede entrar.</p>
+            <button class="boton" type="button" id="dos-pasos-iniciar">Activar</button>
+          </div>
+          <div id="dos-pasos-configurar" hidden>
+            <ol class="vista__pasos">
+              <li>Abre Google Authenticator, Microsoft Authenticator o Authy y toca "Agregar" → "Ingresar clave de configuración".</li>
+              <li>Escribe esta clave (tipo: basada en tiempo):</li>
+            </ol>
+            <p class="clave-secreta" id="dos-pasos-secreto"></p>
+            <p><a class="enlace" id="dos-pasos-uri" href="#">Abrir directamente en la app del celular</a></p>
+            <form id="form-dos-pasos-activar" novalidate>
+              <div class="campo">
+                <label for="activar-codigo">3. Escribe el código de 6 números que muestra la app</label>
+                <input class="codigo-grande" type="text" id="activar-codigo" maxlength="7" inputmode="numeric" autocomplete="one-time-code">
+              </div>
+              <p class="mensaje" id="activar-mensaje" role="alert"></p>
+              <button class="boton" type="submit">Confirmar</button>
+            </form>
+          </div>
+          <div id="dos-pasos-respaldo" hidden>
+            <p class="seccion-cuenta__texto"><strong>Guarda estos códigos de respaldo.</strong> Cada uno sirve una vez si pierdes el celular. No los volverás a ver.</p>
+            <ul class="respaldo" id="respaldo-lista"></ul>
+            <button class="boton boton--borde" type="button" id="respaldo-descargar">Descargar códigos</button>
+          </div>
+          <form id="form-dos-pasos-quitar" novalidate hidden>
+            <div class="campo">
+              <label for="quitar-clave">Para desactivarla, escribe tu contraseña</label>
+              <input type="password" id="quitar-clave" maxlength="128" autocomplete="current-password">
+            </div>
+            <p class="mensaje" id="quitar-mensaje" role="alert"></p>
+            <button class="boton boton--borde" type="submit">Desactivar</button>
+          </form>
+        </article>
+
+        <article class="tarjeta-form" aria-labelledby="clave-titulo">
+          <h2 id="clave-titulo">Cambiar contraseña</h2>
+          <form id="form-clave" novalidate>
+            <div class="campo"><label for="clave-actual">Contraseña actual</label><input type="password" id="clave-actual" maxlength="128" autocomplete="current-password"></div>
+            <div class="campo"><label for="clave-nueva">Contraseña nueva</label><input type="password" id="clave-nueva" maxlength="128" autocomplete="new-password" aria-describedby="clave-pista"><span class="campo__pista" id="clave-pista">Mínimo 12 caracteres. Al cambiarla se cierran tus otras sesiones.</span></div>
+            <p class="mensaje" id="clave-mensaje" role="alert"></p>
+            <button class="boton" type="submit">Cambiar contraseña</button>
+          </form>
+        </article>
+      </div>
+
+      <article class="tarjeta-form" aria-labelledby="sesiones-titulo">
+        <div class="seccion-cuenta__cabeza">
+          <h2 id="sesiones-titulo">Dónde tienes la sesión abierta</h2>
+          <button class="boton boton--borde boton--peq" type="button" id="cerrar-otras">Cerrar las demás</button>
+        </div>
+        <ul class="sesiones" id="lista-sesiones"></ul>
+      </article>
+
+      <details class="zona-peligro">
+        <summary>Borrar mi cuenta</summary>
+        <p>Se borran tu nombre, correo, datos de envío y sesiones. Tus pedidos se conservan sin datos personales para la contabilidad. No se puede deshacer.</p>
+        <form id="form-borrar" novalidate>
+          <div class="campo"><label for="borrar-clave">Escribe tu contraseña para confirmar</label><input type="password" id="borrar-clave" maxlength="128" autocomplete="current-password"></div>
+          <p class="mensaje" id="borrar-mensaje" role="alert"></p>
+          <button class="boton boton--peligro" type="submit">Borrar mi cuenta para siempre</button>
+        </form>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

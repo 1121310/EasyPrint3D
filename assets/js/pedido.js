@@ -49,6 +49,7 @@
   }
 
   function mostrar(codigo, p) {
+    if (p.estado === 'cancelado') { error('Este pedido fue cancelado. Escríbenos si tienes dudas.'); return; }
     var estado = P.ESTADOS.indexOf(p.estado) >= 0 ? p.estado : 'recibido';
     var actual = P.ESTADOS.indexOf(estado);
     var recoger = p.entrega === 'recoger';
@@ -110,14 +111,28 @@
     intentos.push(ahora);
     $('codigo').value = codigo;
     $('buscar').disabled = true;
-    Promise.all([cargar(), P.huella(codigo)]).then(function (r) {
+    enVivo(codigo).then(function (vivo) {
+      if (vivo) { mostrar(codigo, vivo); return; }
+      return enArchivo(codigo);
+    }).catch(function () {
+      error('No pudimos consultar en este momento. Intenta de nuevo en unos minutos.');
+    }).then(function () { $('buscar').disabled = false; });
+  }
+
+  // En la Raspberry el estado se consulta en vivo; si no hay servidor, se usa pedidos.json
+  function enVivo(codigo) {
+    if (!window.EP3DApi || /\.github\.io$/i.test(location.hostname)) return Promise.resolve(null);
+    return window.EP3DApi.post('pedido', { codigo: codigo }).then(function (r) {
+      return r.pedido;
+    }, function () { return null; });
+  }
+  function enArchivo(codigo) {
+    return Promise.all([cargar(), P.huella(codigo)]).then(function (r) {
       var datos = r[0].pedidos;
       var p = Object.prototype.hasOwnProperty.call(datos, r[1]) ? datos[r[1]] : null;
       if (!p || typeof p !== 'object') error('No encontramos ese código. Si enviaste la cotización hoy, puede tardar unas horas en aparecer.');
       else mostrar(codigo, p);
-    }).catch(function () {
-      error('No pudimos consultar en este momento. Intenta de nuevo en unos minutos.');
-    }).then(function () { $('buscar').disabled = false; });
+    });
   }
 
   form.addEventListener('submit', function (e) { e.preventDefault(); consultar(); });

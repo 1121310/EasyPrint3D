@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Entrar o crear cuenta | EasyPrint 3D</title>
+  <meta name="description" content="Entra a tu cuenta de EasyPrint 3D para ver tus pedidos y envíos.">
+  <meta name="theme-color" content="#14181D">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/cuenta.css">
+  <script src="assets/js/mantenimiento.js"></script>
+  <script src="assets/js/seguridad.js"></script>
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/api.js" defer></script>
+  <script src="assets/js/cuenta.js" defer></script>
+  <script src="assets/js/visitas.js" defer></script>
+</head>
+<body class="pagina-cuenta">
+  <a class="salto" href="#formularios">Saltar al formulario</a>
+
+  <header class="barra">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
+        <img src="assets/img/logo.png" alt="" width="30" height="36">
+        <span>EasyPrint 3D</span>
+      </a>
+      <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+      <ul class="menu" id="menu">
+        <li><a href="index.html#materiales">Materiales</a></li>
+        <li><a href="index.html#envios">Envíos</a></li>
+        <li><a href="pedido.html">Ver mi pedido</a></li>
+        <li><a href="cuenta.html" aria-current="page">Mi cuenta</a></li>
+        <li><a class="boton boton--peq" href="cotizar.html">Cotizar</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <main class="acceso">
+    <section class="acceso__lado" aria-labelledby="lado-titulo">
+      <div class="capas" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="acceso__lado-texto">
+        <h1 id="lado-titulo">Tus piezas, capa por capa</h1>
+        <ul class="acceso__beneficios">
+          <li>Mira en qué va cada pedido y el número de guía de tu envío.</li>
+          <li>Tus datos de envío quedan listos para la próxima cotización.</li>
+          <li>Todos tus códigos de pedido en un solo lugar.</li>
+        </ul>
+        <p class="acceso__sello">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          Tu contraseña nunca se guarda en texto y tus datos quedan cifrados con AES-256.
+        </p>
+      </div>
+    </section>
+
+    <section class="acceso__panel" id="formularios" aria-label="Entrar o crear cuenta">
+      <div class="aviso-servidor" id="aviso-servidor" role="alert" hidden></div>
+
+      <div class="pestanas" role="tablist" aria-label="Tipo de acceso" id="pestanas">
+        <button type="button" role="tab" id="tab-entrar" aria-controls="vista-entrar" aria-selected="true">Entrar</button>
+        <button type="button" role="tab" id="tab-registro" aria-controls="vista-registro" aria-selected="false" tabindex="-1">Crear cuenta</button>
+      </div>
+
+      <!-- Entrar -->
+      <div class="vista" id="vista-entrar" role="tabpanel" aria-labelledby="tab-entrar">
+        <form id="form-entrar" novalidate>
+          <div class="campo">
+            <label for="entrar-correo">Correo</label>
+            <input type="email" id="entrar-correo" maxlength="254" autocomplete="username" required>
+          </div>
+          <div class="campo">
+            <label for="entrar-clave">Contraseña</label>
+            <div class="clave">
+              <input type="password" id="entrar-clave" maxlength="128" autocomplete="current-password" required>
+              <button type="button" class="clave__ver" aria-controls="entrar-clave" aria-pressed="false">Mostrar</button>
+            </div>
+          </div>
+          <p class="mensaje" id="entrar-mensaje" role="alert"></p>
+          <button class="boton boton--ancho" type="submit">Entrar</button>
+          <button class="enlace-boton" type="button" id="ir-recuperar">¿Olvidaste tu contraseña?</button>
+        </form>
+      </div>
+
+      <!-- Segundo paso -->
+      <div class="vista" id="vista-dos-pasos" hidden>
+        <h2 class="vista__titulo">Verificación en dos pasos</h2>
+        <p class="vista__texto">Abre tu app de autenticación (Google Authenticator, Microsoft Authenticator o Authy) y escribe el código de 6 números de EasyPrint 3D.</p>
+        <form id="form-dos-pasos" novalidate>
+          <div class="campo">
+            <label for="dos-pasos-codigo">Código</label>
+            <input class="codigo-grande" type="text" id="dos-pasos-codigo" maxlength="11" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" required>
+            <span class="campo__pista">¿Perdiste el celular? Escribe uno de tus códigos de respaldo (XXXXX-XXXXX).</span>
+          </div>
+          <p class="mensaje" id="dos-pasos-mensaje" role="alert"></p>
+          <button class="boton boton--ancho" type="submit">Verificar y entrar</button>
+          <button class="enlace-boton" type="button" id="dos-pasos-volver">Volver</button>
+        </form>
+      </div>
+
+      <!-- Crear cuenta -->
+      <div class="vista" id="vista-registro" role="tabpanel" aria-labelledby="tab-registro" hidden>
+        <form id="form-registro" novalidate>
+          <div class="campo">
+            <label for="registro-nombre">Nombre</label>
+            <input type="text" id="registro-nombre" maxlength="60" autocomplete="name" required>
+          </div>
+          <div class="campo">
+            <label for="registro-correo">Correo</label>
+            <input type="email" id="registro-correo" maxlength="254" autocomplete="email" required>
+          </div>
+          <div class="campo">
+            <label for="registro-clave">Contraseña</label>
+            <div class="clave">
+              <input type="password" id="registro-clave" maxlength="128" autocomplete="new-password" aria-describedby="fuerza-texto requisitos" required>
+              <button type="button" class="clave__ver" aria-controls="registro-clave" aria-pressed="false">Mostrar</button>
+            </div>
+            <div class="fuerza" aria-hidden="true"><span id="fuerza-barra"></span></div>
+            <span class="campo__pista" id="fuerza-texto" aria-live="polite">Usa una frase que recuerdes, por ejemplo tres palabras y un número.</span>
+            <ul class="requisitos" id="requisitos">
+              <li data-req="largo">Al menos 12 caracteres</li>
+              <li data-req="variedad">Mezcla letras, números o símbolos</li>
+              <li data-req="correo">No contiene tu correo</li>
+            </ul>
+          </div>
+          <label class="casilla casilla--legal">
+            <input type="checkbox" id="registro-acepta" required>
+            <span>Autorizo a EasyPrint 3D a tratar mis datos para gestionar mis pedidos y envíos, según la <a href="privacidad.html" target="_blank" rel="noopener noreferrer">política de datos</a>. Puedo borrar mi cuenta cuando quiera.</span>
+          </label>
+          <p class="mensaje" id="registro-mensaje" role="alert"></p>
+          <button class="boton boton--ancho" type="submit">Crear cuenta</button>
+        </form>
+      </div>
+
+      <!-- Recuperar -->
+      <div class="vista" id="vista-recuperar" hidden>
+        <h2 class="vista__titulo">Recuperar tu contraseña</h2>
+        <ol class="vista__pasos">
+          <li>Escríbenos por <a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">Instagram</a> con el correo de tu cuenta.</li>
+          <li>Te enviamos un código de 12 letras. Sirve una sola vez, durante 30 minutos.</li>
+          <li>Escríbelo aquí con tu contraseña nueva.</li>
+        </ol>
+        <form id="form-recuperar" novalidate>
+          <div class="campo">
+            <label for="recuperar-correo">Correo de tu cuenta</label>
+            <input type="email" id="recuperar-correo" maxlength="254" autocomplete="username" required>
+          </div>
+          <div class="campo">
+            <label for="recuperar-codigo">Código que te enviamos</label>
+            <input class="codigo-grande" type="text" id="recuperar-codigo" maxlength="14" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="XXXX-XXXX-XXXX" required>
+          </div>
+          <div class="campo">
+            <label for="recuperar-clave">Contraseña nueva</label>
+            <div class="clave">
+              <input type="password" id="recuperar-clave" maxlength="128" autocomplete="new-password" required>
+              <button type="button" class="clave__ver" aria-controls="recuperar-clave" aria-pressed="false">Mostrar</button>
+            </div>
+          </div>
+          <p class="mensaje" id="recuperar-mensaje" role="alert"></p>
+          <button class="boton boton--ancho" type="submit">Guardar contraseña nueva</button>
+          <button class="enlace-boton" type="button" id="recuperar-volver">Volver a entrar</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
