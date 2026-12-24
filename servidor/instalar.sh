@@ -95,7 +95,8 @@ CLAVES="$HOGAR/.ssh/authorized_keys"
   echo "AllowUsers $USUARIO"
   if [[ -s "$CLAVES" ]]; then echo "PasswordAuthentication no"; fi
 } > /etc/ssh/sshd_config.d/10-easyprint3d.conf
-sshd -t && systemctl reload ssh
+systemctl enable ssh >/dev/null 2>&1 || true
+sshd -t && systemctl reload-or-restart ssh
 if [[ -s "$CLAVES" ]]; then
   echo "SSH: solo con llave. Las contraseñas quedaron desactivadas."
 else
