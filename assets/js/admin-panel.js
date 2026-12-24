@@ -27,14 +27,15 @@
     clave_restablecida: 'puso una contraseña nueva', admin_creado_en_la_pi: 'quedó como administrador (desde la Raspberry)', clave_admin_en_la_pi: 'cambió su contraseña (desde la Raspberry)',
     dos_pasos_quitado_en_la_pi: 'quitó la verificación en dos pasos (desde la Raspberry)',
     admin_pedido_eliminado: 'eliminó el pedido', admin_pedido_restaurado: 'restauró el pedido', admin_ajustes: 'cambió los intentos de contraseña', aviso_intentos: 'recibió un aviso por contraseñas erradas',
-    equipo_archivo_borrado: 'eliminó del chat un archivo que envió', equipo_agregado: 'sumó al equipo a', equipo_permisos: 'cambió los permisos de', equipo_quitado: 'quitó del equipo a', equipo_cargo: 'cambió el cargo de' };
+    equipo_archivo_borrado: 'eliminó del chat un archivo que envió', equipo_agregado: 'sumó al equipo a', equipo_permisos: 'cambió los permisos de', equipo_quitado: 'quitó del equipo a', equipo_cargo: 'cambió el cargo de',
+    admin_cotizacion: 'envió el precio del pedido', pago_avisado: 'dice que pagó el pedido', admin_pago_recibido: 'confirmó el pago del pedido', admin_pago_no_llego: 'avisó que no ha llegado el pago del pedido', cobro_cambiado: 'cambió el QR y la llave de Bre-B' };
   var TZ = 'America/Bogota';
   var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', timeZone: TZ });
   var fechaDia = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
   var hora = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: TZ });
   var fechaMini = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: TZ });
   var claveDia = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
-  var pedidos = [], vista = 'hacer', yo = null, pendiente = null, conocidos = null, estrenar = true, movido = '', nEliminados = 0;
+  var pedidos = [], vista = 'hacer', yo = null, pendiente = null, conocidos = null, estrenar = true, movido = '', nEliminados = 0, conPagos = false;
 
   function dias(iso) { return Math.round((Date.parse(claveDia.format(new Date())) - Date.parse(claveDia.format(new Date(iso)))) / 86400000); }
   function hace(iso) { var d = dias(iso); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días'; }
@@ -83,8 +84,8 @@
   paisaje(); setInterval(paisaje, 60000);
 
   // ---------- Pestañas ----------
-  var tabs = ['pedidos', 'mensajes', 'estadisticas', 'clientes', 'equipo', 'auditoria', 'servidor'];
-  var PERMISO = { pedidos: 'pedidos', estadisticas: 'visitas', clientes: 'clientes', auditoria: 'actividad', servidor: 'servidor' };
+  var tabs = ['pedidos', 'pagos', 'mensajes', 'estadisticas', 'clientes', 'equipo', 'auditoria', 'servidor'];
+  var PERMISO = { pedidos: 'pedidos', pagos: 'pagos', estadisticas: 'visitas', clientes: 'clientes', auditoria: 'actividad', servidor: 'servidor' };
   function dueno() { return yo && yo.rol === 'admin'; }
   function puede(p) { return dueno() || (yo && (yo.permisos || []).indexOf(p) >= 0); }
   function permitida(t) { return t === 'mensajes' || (t === 'equipo' ? dueno() : puede(PERMISO[t])); }
@@ -100,6 +101,7 @@
     if (id === 'clientes') cargarClientes();
     if (id === 'auditoria') { cargarActividad(); if (dueno()) cargarAjustes(); }
     if (id === 'mensajes') abrirMensajes();
+    if (id === 'pagos') cobros.cargar(true);
     if (id === 'equipo') cargarEquipo();
     if (id === 'servidor') cargarServidor();
   }
@@ -114,7 +116,11 @@
     aviso(''); pestana(n); $('tab-' + n).focus();
   });
 
+  var cobros = window.EPPagosPanel({ dueno: dueno, hace: hace, fallo: fallo, aviso: aviso, cambio: function () { return cargarPedidos(); }, contar: function (n) { $('ind-pagos').textContent = n; $('ind-pagos').hidden = !n; } });
+
   // ---------- Pedidos ----------
+  // Atrasado: lleva más de un día esperándote a ti, no al cliente
+  function atrasado1(p) { return p.estado === 'recibido' && (!p.pago ? dias(p.creado) > 1 : p.pago.estado === 'avisado' && dias(p.pago.avisado) > 1); }
   function fila(p) {
     var e = ETAPAS[p.estado], n = P.ESTADOS.indexOf(p.estado);
     var li = el('li', { 'class': 'fila' + (p.codigo === movido ? ' fila--sellada' : ''), 'data-codigo': p.codigo });
@@ -125,9 +131,11 @@
     abrir.appendChild(el('span', { 'class': 'fila__codigo' }, p.codigo + (p.guia ? ', guía ' + p.guia : '')));
     abrir.addEventListener('click', function () { editar(p); });
     li.appendChild(abrir);
-    var tarde = p.estado === 'recibido' && dias(p.creado) > 1;
-    li.appendChild(el('span', { 'class': 'fila__tiempo', 'data-tarde': String(tarde) }, (tarde ? 'Sin respuesta, llegó ' : 'Llegó ') + hace(p.creado)));
-    if (e.sigue) {
+    var tarde = atrasado1(p), g = p.estado === 'recibido' && p.pago;
+    li.appendChild(el('span', { 'class': 'fila__tiempo', 'data-tarde': String(tarde) }, g ? (g.estado === 'avisado' ? 'Dice que pagó ' : 'Espera su pago de ') + window.EPPago.pesos(g.valor) : (tarde ? 'Sin respuesta, llegó ' : 'Llegó ') + hace(p.creado)));
+    if (p.estado === 'recibido' && (g || (p.cliente && conPagos))) { // el pago se maneja en su pestaña
+      if (puede('pagos') && (!g || g.estado === 'avisado')) { var ir = el('button', { type: 'button', 'class': 'boton boton--peq fila__siguiente' }, g ? 'Revisar pago' : 'Poner precio'); ir.addEventListener('click', function () { aviso(''); pestana('pagos'); }); li.appendChild(ir); }
+    } else if (e.sigue && (p.estado !== 'recibido' || puede('pagos') || !conPagos)) {
       var b = el('button', { type: 'button', 'class': 'boton boton--peq fila__siguiente' }, e.boton);
       b.addEventListener('click', function () { if (e.sigue === 'enviado') editar(p, 'enviado'); else avanzar(p, e.sigue); });
       li.appendChild(b);
@@ -139,7 +147,7 @@
     pedidos.forEach(function (p) { cuenta[p.estado] = (cuenta[p.estado] || 0) + 1; });
     var total = function (v) { return v.etapas.reduce(function (s, e) { return s + (cuenta[e] || 0); }, 0); };
     var porHacer = total(VISTAS[0]);
-    senal.hacer = porHacer; senal.tarde = pedidos.filter(function (p) { return p.estado === 'recibido' && dias(p.creado) > 1; }).length;
+    senal.hacer = porHacer; senal.tarde = pedidos.filter(atrasado1).length;
     linea(cuenta); torre();
     $('ind-pendientes').textContent = porHacer; $('ind-pendientes').hidden = !porHacer;
     document.title = (porHacer ? '(' + porHacer + ') ' : '') + 'Panel | EasyPrint 3D';
@@ -188,7 +196,7 @@
       var nuevos = conocidos ? r.pedidos.filter(function (p) { return !conocidos[p.codigo]; }) : [];
       conocidos = {};
       r.pedidos.forEach(function (p) { conocidos[p.codigo] = true; });
-      pedidos = r.pedidos; nEliminados = r.eliminados || 0;
+      conPagos = !!r.pagos; pedidos = r.pedidos; nEliminados = r.eliminados || 0;
       pintar();
       if (nuevos.length) aviso(nuevos.length === 1 ? 'Llegó un pedido nuevo de ' + nombre(nuevos[0]) + '.' : 'Llegaron ' + nuevos.length + ' pedidos nuevos.');
     });
@@ -601,7 +609,7 @@
   $('mensaje-texto').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form-mensaje').requestSubmit(); } });
 
   // ---------- Equipo ----------
-  var TEXTOS = { pedidos: 'Pedidos', eliminar: 'Eliminar pedidos', clientes: 'Clientes', claves: 'Contraseñas', visitas: 'Visitas', actividad: 'Actividad', servidor: 'Servidor' };
+  var TEXTOS = { pedidos: 'Pedidos', pagos: 'Pagos', eliminar: 'Eliminar pedidos', clientes: 'Clientes', claves: 'Contraseñas', visitas: 'Visitas', actividad: 'Actividad', servidor: 'Servidor' };
   Object.keys(TEXTOS).forEach(function (k) {
     var l = el('label'), i = el('input', { type: 'checkbox', value: k }), t = el('span');
     t.textContent = TEXTOS[k];
@@ -609,8 +617,8 @@
     l.appendChild(i); l.appendChild(t); $('equipo-permisos').appendChild(l);
     i.addEventListener('change', function () { // unos permisos necesitan otros
       var q = function (v) { return $('equipo-permisos').querySelector('[value="' + v + '"]'); };
-      if (i.checked && k === 'eliminar') q('pedidos').checked = true; if (i.checked && k === 'claves') q('clientes').checked = true;
-      if (!i.checked && k === 'pedidos') q('eliminar').checked = false; if (!i.checked && k === 'clientes') q('claves').checked = false;
+      if (i.checked && (k === 'eliminar' || k === 'pagos')) q('pedidos').checked = true; if (i.checked && k === 'claves') q('clientes').checked = true;
+      if (!i.checked && k === 'pedidos') { q('eliminar').checked = false; q('pagos').checked = false; } if (!i.checked && k === 'clientes') q('claves').checked = false;
     });
   });
   function formEquipo(p) {
@@ -815,7 +823,7 @@
     tabs.forEach(function (t) { $('tab-' + t).hidden = !permitida(t); });
     if (!dueno()) $('form-ajustes').hidden = true;
     if (!puede('pedidos')) pestana('mensajes');
-    return Promise.all([cargarResumen(), puede('pedidos') && cargarPedidos(), cargarBuzon()]).then(function () { $('contenido').setAttribute('aria-busy', 'false'); return puede('servidor') && cargarServidor(); });
+    return Promise.all([cargarResumen(), puede('pedidos') && cargarPedidos(), puede('pagos') && cobros.cargar(), cargarBuzon()]).then(function () { $('contenido').setAttribute('aria-busy', 'false'); return puede('servidor') && cargarServidor(); });
   }).catch(fallo);
 
   // Busca pedidos nuevos cada minuto, solo mientras estés usando el panel: si lo dejas quieto,
@@ -823,6 +831,6 @@
   var uso = Date.now();
   ['pointerdown', 'pointermove', 'keydown', 'scroll'].forEach(function (n) { window.addEventListener(n, function () { uso = Date.now(); }, { passive: true }); });
   setInterval(function () { if (!document.hidden && yo && !$('vista-servidor').hidden && Date.now() - uso < 5 * 60000) cargarServidor(); }, 10000);
-  setInterval(function () { if (!document.hidden && yo && !ficha.open && !papelera.open && Date.now() - uso < 5 * 60000) (puede('pedidos') ? cargarPedidos() : Promise.resolve()).then(cargarResumen).catch(fallo); }, 60000);
+  setInterval(function () { if (!document.hidden && yo && !ficha.open && !papelera.open && Date.now() - uso < 5 * 60000) (puede('pedidos') ? cargarPedidos() : Promise.resolve()).then(cargarResumen).then(function () { return puede('pagos') && cobros.cargar(); }).catch(fallo); }, 60000);
   setInterval(function () { if (!document.hidden && yo && Date.now() - uso < 5 * 60000) { if (!$('vista-mensajes').hidden) refrescarHilo(); else cargarBuzon(); } }, 8000);
 })();

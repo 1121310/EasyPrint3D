@@ -9,7 +9,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { cifrar, descifrar, sha256 } = require('./cripto');
 
-const VACIO = () => ({ version: 1, usuarios: {}, sesiones: {}, pedidos: {}, restablecer: {}, ajustes: {}, avisos: [], identidad: null });
+const VACIO = () => ({ version: 1, usuarios: {}, sesiones: {}, pedidos: {}, restablecer: {}, ajustes: {}, avisos: [], identidad: null, cobro: null });
 
 class Almacen {
   constructor(dir) {
