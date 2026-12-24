@@ -222,13 +222,14 @@
     oh.observe(hilo);
   }
 
-  // Videos: no se reproducen si la persona prefiere menos movimiento,
-  // y se pausan cuando no están en pantalla (ahorra datos y batería).
+  // Videos: se descargan solo al llegar a ellos y se pausan fuera de pantalla.
+  // Con menos movimiento o ahorro de datos no arrancan solos: queda la foto y el botón de reproducir.
   var reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var videos = document.querySelectorAll('video[data-auto]');
-  if (reducir) {
-    videos.forEach(function (v) { v.removeAttribute('autoplay'); v.pause(); v.setAttribute('controls', ''); });
-  } else if ('IntersectionObserver' in window) {
+  var ahorro = navigator.connection && navigator.connection.saveData;
+  if (reducir || ahorro || !('IntersectionObserver' in window)) {
+    videos.forEach(function (v) { v.setAttribute('controls', ''); });
+  } else {
     var io = new IntersectionObserver(function (entradas) {
       entradas.forEach(function (e) {
         if (e.isIntersecting) { var p = e.target.play(); if (p && p.catch) p.catch(function () {}); }
