@@ -1,0 +1,42 @@
+[Unit]
+Description=EasyPrint 3D: IA del asistente (sin acceso a las cuentas)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+LoadCredential=ia:/etc/easyprint3d/ia
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/easyprint3d/asistente/asistente.js
+Restart=always
+RestartSec=5
+MemoryHigh=90M
+MemoryMax=130M
+TasksMax=24
+# Encierro: no escribe nada y no ve la carpeta de las cuentas
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/var/lib/easyprint3d-web -/srv/adjuntos -/var/lib/easyprint3d
+# Solo puede escuchar en su propio puerto (8091), al que solo llega nginx
+SocketBindDeny=any
+SocketBindAllow=ipv4:tcp:8091
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

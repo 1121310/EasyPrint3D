@@ -1,0 +1,77 @@
+/* EasyPrint3D — asistente: el escenario negro, la sección de la portada y el botón flotante */
+.asis-boton { position: fixed; z-index: 45; right: max(1.2rem, env(safe-area-inset-right)); bottom: max(1.2rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .75rem; font: inherit; font-weight: 700; color: var(--blanco); background: #000; border: 0; border-radius: 99px; padding: .7rem 1.4rem .7rem 1.05rem; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.asis-boton:focus-visible { outline-color: var(--negro); }
+.asis-boton--oculto { opacity: 0; visibility: hidden; transform: translateY(20px); }
+.asis-mini { display: grid; justify-items: center; gap: 2px; width: 28px; }
+.asis-mini i { height: 2.6px; border-radius: 2px; background: #FFC21A; width: 12px; } .asis-mini i:nth-child(2) { width: 11px; } .asis-mini i:nth-child(3) { width: 16px; } .asis-mini i:nth-child(4) { width: 23px; } .asis-mini i:nth-child(5) { width: 27px; } .asis-mini i:nth-child(6) { width: 27px; } .asis-mini i:nth-child(7) { width: 23px; } .asis-mini i:nth-child(8) { width: 17px; }
+
+/* Sección de la portada */
+.pregunta { position: relative; background: #000; color: #fff; overflow: hidden; }
+.pregunta__grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; min-height: min(780px, 92vh); gap: 2rem; }
+.pregunta__escena { position: relative; align-self: stretch; min-height: 420px; }
+.pregunta__texto { padding-block: 4rem; position: relative; z-index: 1; }
+.pregunta h2 { font-size: clamp(2.4rem, 5.2vw, 4.4rem); }
+.pregunta__texto > p { color: #B9BEBE; font-size: 1.2rem; max-width: 30em; margin: 1.1rem 0 2rem; }
+.pregunta__sugerencias { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
+
+.asis-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; mask-image: linear-gradient(90deg, #000 72%, transparent); } .pregunta .asis-lienzo { mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent); } .asis-lienzo:active { cursor: grabbing; }
+.asis-form { position: relative; display: flex; align-items: center; background: #1B1D1E; border-radius: 99px; padding: 6px; box-shadow: inset 0 0 0 1.5px #55595A; }
+.asis-form:focus-within { box-shadow: inset 0 0 0 2px #FFC21A; }
+.asis-form input { flex: 1; min-width: 0; font: inherit; font-size: 1.15rem; color: #fff; background: none; border: 0; padding: .75rem .5rem .75rem 1.3rem; outline: 0; } .asis-form input::placeholder { color: #A9AEAE; opacity: 1; }
+.asis-form button { flex: none; width: 50px; height: 50px; border-radius: 50%; border: 0; background: #FFC21A; color: #000; display: grid; place-items: center; cursor: pointer; } .asis-form button:hover { filter: brightness(1.12); }
+.asis-form svg, .asis__cerrar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.asis-chip { font: inherit; font-size: 1rem; color: #fff; background: none; border: 0; box-shadow: inset 0 0 0 1.5px #55595A; border-radius: 99px; padding: .62rem 1.1rem; min-height: 44px; cursor: pointer; text-align: left; } .asis-chip:hover { background: #fff; color: #000; box-shadow: none; }
+
+/* Escenario */
+.asis-abierto { overflow: hidden; }
+.asis { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; overflow: hidden; }
+.asis[open] { display: grid; grid-template: "cab cab" auto "esc charla" minmax(0, 1fr) "esc pie" auto / minmax(0, 1.05fr) minmax(0, 1fr); }
+.asis::backdrop { background: transparent; }
+.asis :focus-visible, .pregunta :focus-visible { outline-color: #fff; } .asis-form input:focus-visible { outline: 0; }
+.asis__escena { position: absolute; inset: 0 48% 0 0; }
+.asis__cabeza { grid-area: cab; position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 1.1rem clamp(1.15rem, 3vw, 2.4rem); color: #B9BEBE; }
+.asis__cerrar { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #1B1D1E; color: #fff; display: grid; place-items: center; cursor: pointer; } .asis__cerrar:hover { background: #fff; color: #000; }
+.asis__charla { grid-area: charla; position: relative; z-index: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1rem clamp(1.15rem, 5vw, 5rem) 1.6rem 1rem; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: #444 transparent; mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+.asis__charla::before { content: ''; margin-top: auto; } .asis__sigue { margin-bottom: auto; }
+.asis__pregunta { color: #B9BEBE; font-size: 1.15rem; margin-bottom: .9rem; overflow-wrap: anywhere; }
+.asis__texto { font-family: 'Anybody', sans-serif; font-weight: 650; font-stretch: 94%; letter-spacing: -.02em; font-size: clamp(1.75rem, 3vw, 2.9rem); line-height: 1.12; } .asis__texto[data-largo="true"] { font-size: clamp(1.5rem, 2.35vw, 2.25rem); line-height: 1.18; }
+.asis__palabra { display: inline-block; }
+.asis__aclara { color: #B9BEBE; margin-top: 1.1rem; max-width: 46ch; }
+.asis__acciones { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.7rem; } .asis__acciones .boton--fil { background: #FFC21A; color: #000; }
+.asis__sigue { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 2rem; } .asis__sigue:empty { margin-top: 0; }
+.asis__pie { grid-area: pie; position: relative; z-index: 1; padding: .8rem clamp(1.15rem, 5vw, 5rem) max(1.3rem, env(safe-area-inset-bottom)) 1rem; } .asis__nota { color: #A9AEAE; font-size: .925rem; margin-top: .7rem; padding-left: 1.3rem; }
+.asis__pensando { font-family: 'Anybody', sans-serif; font-weight: 650; font-size: clamp(1.75rem, 3vw, 2.9rem); color: #B9BEBE; }
+.asis__capas { position: absolute; z-index: 2; left: clamp(.6rem, 2.4vw, 2rem); top: 50%; translate: 0 -50%; display: flex; flex-direction: column-reverse; }
+.asis__capas button { width: 44px; height: 22px; border: 0; padding: 0; background: linear-gradient(#55595A, #55595A) left center / 26px 6px no-repeat; cursor: pointer; } .asis__capas button:hover { background-image: linear-gradient(#fff, #fff); } .asis__capas button[aria-current="true"] { background-image: linear-gradient(#FFC21A, #FFC21A); background-size: 40px 6px; }
+
+.asis-datos { list-style: none; margin: 1.8rem 0 0; padding: 0; }
+.asis-datos--barras { display: grid; gap: 1rem; max-width: 560px; } .asis-datos--barras li { display: grid; grid-template-columns: 1fr auto; gap: .4rem 1rem; align-items: baseline; } .asis-datos--barras span { color: #D5D8D8; } .asis-datos--barras strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.asis-datos--barras i { grid-column: 1 / -1; height: 12px; border-radius: 6px; width: calc(var(--f) * 100%); background: #FFC21A; }
+.asis-datos--barras:has([data-si]) li:not([data-si]) i { background: #55595A; }
+.asis-datos--cifras { display: flex; flex-wrap: wrap; gap: 1.3rem 2.6rem; } .asis-datos--cifras li { display: grid; gap: .1rem; } .asis-datos--cifras span { color: #B9BEBE; } .asis-datos--cifras strong { font-family: 'Anybody', sans-serif; font-weight: 700; font-stretch: 90%; font-size: clamp(1.7rem, 2.6vw, 2.5rem); letter-spacing: -.02em; line-height: 1.1; color: #FFC21A; } .asis-datos--cifras strong[data-largo="true"] { font-size: 1.3rem; max-width: 13em; line-height: 1.25; letter-spacing: 0; }
+
+@media (max-width: 860px) {
+  .asis-boton { padding: .8rem; } .asis-boton > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body:has(.barra-total) .asis-boton, body:has(.lateral__tabs) .asis-boton { bottom: 5.6rem; }
+  .pregunta__grid { grid-template-columns: 1fr; gap: 0; min-height: 0; } .pregunta__escena { min-height: 400px; } .pregunta__texto { padding-block: 0 3.5rem; }
+  .asis[open] { grid-template: "cab" auto "esc" 34dvh "charla" minmax(0, 1fr) "pie" auto / minmax(0, 1fr); }
+  .asis-lienzo { mask-image: linear-gradient(#000 78%, transparent); } .asis__escena { inset: 0 0 auto; height: calc(34dvh + 70px); }
+  .asis__charla { padding: .5rem 1.15rem 1rem; mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 20px), transparent); } .asis__charla::before { display: none; }
+  .asis__pie { padding: .5rem 1.15rem max(.9rem, env(safe-area-inset-bottom)); } .asis__nota { font-size: .85rem; margin-top: .5rem; padding-left: .4rem; } .asis__capas { top: 24dvh; left: .8rem; }
+  .asis-datos { margin-top: 1.3rem; } .asis__sigue { margin-top: 1.5rem; } .asis__acciones { margin-top: 1.3rem; }
+}
+.asis-sin-3d .asis__escena, .asis-sin-3d .pregunta__escena { display: none; } .asis-sin-3d .asis[open] { grid-template: "cab" auto "charla" minmax(0, 1fr) "pie" auto / minmax(0, 1fr); } .asis-sin-3d .asis :is(.asis__charla, .asis__pie) { padding-inline: max(1.15rem, calc(50vw - 380px)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .asis-boton { transition: opacity .3s, transform .3s, visibility .3s; }
+  .asis-mini i { animation: capa 5s infinite; transform-origin: center; } .asis-mini i:nth-child(8) { animation-delay: 0s; } .asis-mini i:nth-child(7) { animation-delay: .12s; } .asis-mini i:nth-child(6) { animation-delay: .24s; } .asis-mini i:nth-child(5) { animation-delay: .36s; } .asis-mini i:nth-child(4) { animation-delay: .48s; } .asis-mini i:nth-child(3) { animation-delay: .6s; } .asis-mini i:nth-child(2) { animation-delay: .72s; } .asis-mini i:nth-child(1) { animation-delay: .84s; }
+  @keyframes capa { 0%, 3% { transform: scaleX(0); } 9%, 100% { transform: scaleX(1); } }
+  .asis--entra { animation: abrir .75s cubic-bezier(.7, 0, .15, 1); } .asis--sale { animation: abrir .42s cubic-bezier(.7, 0, .3, 1) reverse forwards; }
+  @keyframes abrir { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(150vmax at var(--x) var(--y)); } }
+  .asis__palabra { animation: palabra .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 34ms + 120ms); }
+  @keyframes palabra { from { opacity: 0; transform: translateY(.5em); } }
+  .asis-datos li { animation: palabra .55s both; animation-delay: calc(var(--i) * 110ms + 650ms); } .asis-datos--barras i { transform-origin: left; animation: cordon 1s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 110ms + 750ms); }
+  @keyframes cordon { from { transform: scaleX(0); } }
+  .asis__aclara, .asis__acciones, .asis__sigue { animation: palabra .5s 1.1s both; }
+  .asis__pensando::after { content: ''; animation: puntos 1.2s steps(4) infinite; } @keyframes puntos { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+}

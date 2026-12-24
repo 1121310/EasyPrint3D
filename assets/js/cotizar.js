@@ -62,6 +62,11 @@
   // Permite llegar con un material ya elegido: cotizar.html?material=petg (solo valores de la lista)
   var pedidoMat = new URLSearchParams(location.search).get('material');
   if (!S.validar.opcion(pedidoMat, C.materiales).ok) pedidoMat = 'pla';
+  // El asistente también puede traer las medidas (mm). Solo números dentro del rango del formulario.
+  ['largo', 'ancho', 'alto'].forEach(function (k) {
+    var v = new URLSearchParams(location.search).get(k);
+    if (v && /^\d{1,4}$/.test(v) && S.validar.numero(v, 1, 1000).ok) $(k).value = v;
+  });
   tarjetas($('opciones-material'), 'material', C.materiales, function (m) { return m.uso; }, pedidoMat);
   tarjetas($('opciones-calidad'), 'calidad', C.calidades, function (c) { return 'Capa de ' + c.capa.toFixed(2).replace('.', ',') + ' mm'; }, 'estandar');
 

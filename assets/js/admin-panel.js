@@ -44,6 +44,32 @@
     aviso(err.message, 'error');
   }
 
+  // ---------- Torre de luces: el estado del taller de un vistazo ----------
+  var senal = { males: [], integridad: true, tarde: 0, hacer: 0 };
+  function torre() {
+    var rojo = senal.males.length || !senal.integridad, ambar = senal.tarde > 0;
+    $('torre').setAttribute('data-estado', rojo ? 'rojo' : ambar ? 'ambar' : 'verde');
+    $('torre-titulo').textContent = rojo ? 'Requiere atención' : ambar ? 'Hay pedidos atrasados' : 'Taller en marcha';
+    $('torre-texto').textContent = !senal.integridad ? 'Alguien alteró el registro' : senal.males.length ? senal.males[0] : ambar ? senal.tarde + ' sin respuesta' : senal.hacer ? senal.hacer + ' por atender' : 'Nada pendiente';
+  }
+  // Línea de producción: cada etapa es una estación con los pedidos que tiene encima
+  function linea(cuenta) {
+    var caja = $('linea');
+    caja.textContent = '';
+    ['recibido', 'confirmado', 'impresion', 'calidad', 'enviado'].forEach(function (e, i) {
+      var n = cuenta[e] || 0, li = el('li'), b = el('button', { type: 'button', 'data-llena': String(n > 0), 'aria-label': ETAPAS[e].nombre + ': ' + n });
+      b.appendChild(el('span', { 'class': 'linea__num' }, String(i + 1)));
+      b.appendChild(el('strong', null, String(n)));
+      b.appendChild(el('span', { 'class': 'linea__nombre' }, ETAPAS[e].nombre));
+      b.addEventListener('click', function () {
+        vista = e === 'enviado' ? 'camino' : 'hacer'; $('filtro-texto').value = ''; pintar();
+        var g = document.getElementById('grupo-' + e);
+        if (g) g.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      });
+      li.appendChild(b); caja.appendChild(li);
+    });
+  }
+
   // ---------- Pestañas ----------
   var tabs = ['pedidos', 'estadisticas', 'clientes', 'auditoria', 'servidor'];
   function pestana(id) {
@@ -93,6 +119,8 @@
     pedidos.forEach(function (p) { cuenta[p.estado] = (cuenta[p.estado] || 0) + 1; });
     var total = function (v) { return v.etapas.reduce(function (s, e) { return s + (cuenta[e] || 0); }, 0); };
     var porHacer = total(VISTAS[0]);
+    senal.hacer = porHacer; senal.tarde = pedidos.filter(function (p) { return p.estado === 'recibido' && dias(p.creado) > 1; }).length;
+    linea(cuenta); torre();
     $('ind-pendientes').textContent = porHacer; $('ind-pendientes').hidden = !porHacer;
     document.title = (porHacer ? '(' + porHacer + ') ' : '') + 'Panel | EasyPrint 3D';
     $('pendientes').textContent = porHacer ? 'Tienes ' + porHacer + (porHacer === 1 ? ' pedido por atender' : ' pedidos por atender') : pedidos.length ? 'Todo está al día' : 'Aquí llegan tus pedidos';
@@ -117,7 +145,7 @@
       if (!deEtapa.length) return;
       if (ETAPAS[e].sigue) deEtapa.reverse(); // lo que lleva más tiempo esperando va primero
       hay += deEtapa.length;
-      var g = el('section', { 'class': 'grupo' });
+      var g = el('section', { 'class': 'grupo', id: 'grupo-' + e });
       var h = el('h2', null, ETAPAS[e].nombre);
       h.appendChild(el('span', null, String(deEtapa.length)));
       g.appendChild(h);
@@ -144,7 +172,7 @@
     });
   }
   function cargarResumen() {
-    return A.get('admin/resumen').then(function (r) { $('ind-integridad').hidden = r.auditoria.ok; });
+    return A.get('admin/resumen').then(function (r) { $('ind-integridad').hidden = r.auditoria.ok; senal.integridad = r.auditoria.ok; torre(); });
   }
   $('filtro-texto').addEventListener('input', pintar);
 
@@ -308,6 +336,21 @@
   function peso(b) { var u = ['B', 'KB', 'MB', 'GB'], i = 0; while (b >= 1000 && i < 3) { b /= 1000; i++; } return decimal.format(b) + ' ' + u[i]; }
   function lapso(ms) { var h = ms / 3600000; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' días'; }
   function alcance(d) { return d === null || d > 3650 ? 'más de 10 años' : d > 730 ? 'unos ' + Math.floor(d / 365) + ' años' : d > 60 ? 'unos ' + Math.floor(d / 30) + ' meses' : 'unos ' + d + ' días'; }
+  // Reloj de aguja, como los de una máquina. La zona roja empieza donde el dato ya es un problema.
+  function medidor(f) {
+    var v = Math.max(0, Math.min(1, f[4])), rojo = f[0] === 'Temperatura' ? 0.786 : 0.9, NS = 'http://www.w3.org/2000/svg';
+    function s(t, a) { var n = document.createElementNS(NS, t); Object.keys(a).forEach(function (k) { n.setAttribute(k, a[k]); }); return n; }
+    function pt(x, r) { var a = (-210 + x * 240) * Math.PI / 180; return (100 + r * Math.cos(a)).toFixed(1) + ' ' + (100 + r * Math.sin(a)).toFixed(1); }
+    function arco(a, b, r) { return 'M' + pt(a, r) + 'A' + r + ' ' + r + ' 0 ' + ((b - a) * 240 > 180 ? 1 : 0) + ' 1 ' + pt(b, r); }
+    var caja = el('div', { 'class': 'medidor', 'data-mal': String(!!f[3]) }), g = s('svg', { viewBox: '0 0 200 158', 'aria-hidden': 'true' });
+    g.appendChild(s('path', { 'class': 'm-arco', d: arco(0, rojo, 80) }));
+    g.appendChild(s('path', { 'class': 'm-rojo', d: arco(rojo, 1, 80) }));
+    for (var i = 0; i <= 20; i++) g.appendChild(s('path', { 'class': i % 5 ? 'm-raya' : 'm-raya m-raya--larga', d: 'M' + pt(i / 20, 70) + 'L' + pt(i / 20, i % 5 ? 64 : 58) }));
+    g.appendChild(s('path', { 'class': 'm-aguja', d: 'M' + pt(v - 0.5, 0) + 'L' + pt(v, 74) }));
+    g.appendChild(s('circle', { 'class': 'm-eje', cx: 100, cy: 100, r: 9 }));
+    caja.appendChild(el('h2', null, f[0])); caja.appendChild(g); caja.appendChild(el('strong', null, f[1].replace(' en uso', ''))); caja.appendChild(el('p', null, f[2]));
+    return caja;
+  }
   function cargarServidor() {
     return A.get('admin/servidor').then(function (r) {
       $('servidor-cuerpo').hidden = false;
@@ -320,9 +363,9 @@
         : 'Al ritmo de ahora alcanza para ' + alcance(e.dias) + (e.porDia > 100000 ? '. Crece ' + peso(e.porDia) + ' al día.' : '. Casi no crece.');
       var filas = [
         ['Tus datos', peso(r.datos), r.clientes + ' cuentas y ' + r.pedidos + ' pedidos, con sus copias diarias.'],
-        ['Memoria', Math.round(mem * 100) + ' % en uso', mem > 0.9 ? 'Está casi llena. Reinicia la Raspberry si la página va lenta.' : 'Tiene ' + peso(r.memoria.libre) + ' disponibles.', mem > 0.9],
-        ['Procesador', Math.round(r.carga * 100) + ' % en uso', r.carga > 0.9 ? 'Muy ocupado ahora mismo. Suele ser el antivirus o una actualización.' : 'Trabaja tranquilo.'],
-        r.temperatura !== null && ['Temperatura', decimal.format(r.temperatura) + ' °C', r.temperatura >= 75 ? 'Muy caliente. Ponla en un lugar ventilado o con disipador.' : r.temperatura >= 65 ? 'Tibia, pero normal si está trabajando.' : 'Normal.', r.temperatura >= 75],
+        ['Memoria', Math.round(mem * 100) + ' % en uso', mem > 0.9 ? 'Está casi llena. Reinicia la Raspberry si la página va lenta.' : 'Tiene ' + peso(r.memoria.libre) + ' disponibles.', mem > 0.9, mem],
+        ['Procesador', Math.round(r.carga * 100) + ' % en uso', r.carga > 0.9 ? 'Muy ocupado ahora mismo. Suele ser el antivirus o una actualización.' : 'Trabaja tranquilo.', false, r.carga],
+        r.temperatura !== null && ['Temperatura', decimal.format(r.temperatura) + ' °C', r.temperatura >= 75 ? 'Muy caliente. Ponla en un lugar ventilado o con disipador.' : r.temperatura >= 65 ? 'Tibia, pero normal si está trabajando.' : 'Normal.', r.temperatura >= 75, (r.temperatura - 20) / 70],
         r.corriente && ['Corriente', { bien: 'Estable', hubo: 'Tuvo bajones', baja: 'Muy baja' }[r.corriente], r.corriente === 'bien' ? 'El cargador da suficiente energía.' : 'Usa un cargador de 5 V y 2,5 A. Los bajones pueden dañar la microSD.', r.corriente !== 'bien'],
         ['Encendida', 'Hace ' + lapso(Date.now() - r.encendida), 'Se reinicia sola de madrugada cuando instala parches de seguridad.'],
         r.pagina.fecha && ['Página', 'Versión ' + r.pagina.version, 'Publicada hace ' + lapso(Date.now() - r.pagina.fecha) + '.'],
@@ -330,14 +373,17 @@
         r.copia && ['Última copia', 'Hace ' + lapso(Date.now() - r.copia), 'Está en la misma microSD: guarda otra copia fuera de la Raspberry.'],
         r.modelo && ['Equipo', r.modelo.replace(/ Model| Rev.*$/g, ''), r.sistema || '']
       ].filter(Boolean);
+      var tableros = $('medidores'); tableros.textContent = '';
+      filas.filter(function (f) { return f[4] !== undefined; }).forEach(function (f) { tableros.appendChild(medidor(f)); });
       var lista = $('salud'), males = poco ? ['Queda poco espacio'] : [];
       lista.textContent = '';
       filas.forEach(function (f) {
         var li = el('li', { 'data-mal': String(!!f[3]) });
         li.appendChild(el('span', null, f[0])); li.appendChild(el('strong', null, f[1])); li.appendChild(el('p', null, f[2]));
         if (f[3]) males.push(f[0] + ': ' + f[1].toLowerCase());
-        lista.appendChild(li);
+        if (f[4] === undefined) lista.appendChild(li);
       });
+      senal.males = males; torre();
       $('ind-servidor').hidden = !males.length;
       $('servidor-titulo').textContent = males.length ? 'La Raspberry necesita atención' : 'La Raspberry está bien';
       $('servidor-bajada').textContent = males.length ? males.join('. ') + '.' : r.temperatura === null ? 'Tiene espacio y memoria de sobra.' : 'Tiene espacio, memoria y buena temperatura.';

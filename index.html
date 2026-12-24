@@ -14,17 +14,19 @@
   <meta name="theme-color" content="#F5F5F6">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css?v=2026122406">
-  <script src="assets/js/mantenimiento.js?v=2026122406"></script>
-  <script src="assets/js/filamento.js?v=2026122406"></script>
-  <script src="assets/js/seguridad.js?v=2026122406"></script>
-  <script src="assets/js/config.js?v=2026122406" defer></script>
-  <script src="assets/js/main.js?v=2026122406" defer></script>
-  <script src="assets/js/bogota-ruta.js?v=2026122406" defer></script>
-  <script src="assets/js/mapa-bogota.js?v=2026122406" defer></script>
-  <script src="assets/js/visitas.js?v=2026122406" defer></script>
-  <script src="assets/js/despiece.js?v=2026122406" defer></script>
-  <script src="assets/js/pieza.js?v=2026122406" defer></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=2026122407">
+  <link rel="stylesheet" href="assets/css/asistente.css?v=2026122407">
+  <script src="assets/js/mantenimiento.js?v=2026122407"></script>
+  <script src="assets/js/filamento.js?v=2026122407"></script>
+  <script src="assets/js/seguridad.js?v=2026122407"></script>
+  <script src="assets/js/config.js?v=2026122407" defer></script>
+  <script src="assets/js/main.js?v=2026122407" defer></script>
+  <script src="assets/js/bogota-ruta.js?v=2026122407" defer></script>
+  <script src="assets/js/mapa-bogota.js?v=2026122407" defer></script>
+  <script src="assets/js/visitas.js?v=2026122407" defer></script>
+  <script src="assets/js/asistente.js?v=2026122407" defer></script>
+  <script src="assets/js/despiece.js?v=2026122407" defer></script>
+  <script src="assets/js/pieza.js?v=2026122407" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -185,6 +187,19 @@
       <div class="contenedor maquina">
         <div><h2 id="titulo-taller">Así sale tu pieza</h2><p class="entrada">Capa sobre capa, en nuestra máquina. Antes de entregarla quitamos los soportes y revisamos las medidas.</p></div>
         <video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/media/trabajo-1.jpg" aria-label="Impresora 3D fabricando una pieza"><source src="assets/media/trabajo-1.mp4" type="video/mp4"></video>
+      </div>
+    </section>
+
+    <section class="pregunta" id="asistente" aria-labelledby="titulo-asistente">
+      <div class="contenedor pregunta__grid">
+        <div class="pregunta__escena"></div>
+        <div class="pregunta__texto">
+          <h2 id="titulo-asistente">Pregúntale a la pieza</h2>
+          <p>Escribe tu duda o las medidas, por ejemplo «12 x 8 x 4 cm». La pieza se imprime con la forma de la respuesta.</p>
+          <div class="pregunta__form"></div>
+          <div class="pregunta__sugerencias"></div>
+          <noscript><p>Activa JavaScript para usar el asistente, o mira las preguntas de abajo.</p></noscript>
+        </div>
       </div>
     </section>
 
