@@ -30,7 +30,7 @@ class Mensajes {
     }
   }
 
-  // canal: 'todos' o el id del trabajador que conversa con el dueño
+  // canal: 'todos', el id del trabajador que conversa con el dueño o 'par:a:b' entre dos trabajadores
   agregar(canal, autor, texto, archivo) {
     const m = { n: this.lista.length + 1, canal, autor: autor.id, nombre: autor.nombre, texto, fecha: new Date().toISOString(), ...(archivo && { archivo }) };
     const linea = cifrar(JSON.stringify(m), this.clave, `easyprint3d:mensaje:${m.n}:${this.sello}`).toString('base64');

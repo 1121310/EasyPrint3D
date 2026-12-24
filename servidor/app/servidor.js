@@ -632,15 +632,23 @@ function crearServidor(opciones = {}) {
     if (!(await comprobarClaveDe(ses.u, clave))) falla(401, 'Tu contraseña no es correcta.', { campo: 'clave' });
   }
 
-  ruta('GET', '/api/admin/equipo', { admin: true }, () => ({
-    permisos: PERMISOS,
-    equipo: equipo().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((u) => ({ id: u.id, nombre: u.nombre, correo: u.correo, permisos: u.permisos || [],
+  // El cargo es solo el nombre del puesto: no da ni quita permisos
+  const cargoDe = (u) => u.cargo || (u.rol === 'admin' ? 'CEO' : '');
+  function cargoValido(v) {
+    const c = texto(v, 40).trim().replace(/ {2,}/g, ' ');
+    if (!sinControl(c)) falla(400, 'El cargo tiene caracteres no permitidos.', { campo: 'cargo' });
+    return c;
+  }
+
+  ruta('GET', '/api/admin/equipo', { admin: true }, ({ ses }) => ({
+    permisos: PERMISOS, dueno: { id: ses.u.id, nombre: ses.u.nombre, correo: ses.u.correo, cargo: cargoDe(ses.u) },
+    equipo: equipo().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((u) => ({ id: u.id, nombre: u.nombre, correo: u.correo, cargo: cargoDe(u), permisos: u.permisos || [],
       dosPasos: !!(u.totp && u.totp.activo), bloqueado: !!u.bloqueado, ultimoAcceso: u.ultimoAcceso || null, desde: u.equipoDesde,
       conectado: Object.values(D.sesiones).some((s) => s.usuario === u.id && Date.now() - s.vista < 2 * MIN) }))
   }));
 
   ruta('POST', '/api/admin/equipo/guardar', { admin: true }, async ({ req, ses, cuerpo }) => {
-    const permisos = permisosDe(cuerpo.permisos);
+    const permisos = permisosDe(cuerpo.permisos), cargo = cuerpo.cargo === undefined ? null : cargoValido(cuerpo.cargo);
     const correo = correoValido(cuerpo.correo);
     await confirmarDueno(ses, cuerpo.clave);
     const u = correo && Object.values(D.usuarios).find((x) => x.correo === correo);
@@ -651,17 +659,28 @@ function crearServidor(opciones = {}) {
     if (nuevo && equipo().length >= MAX_EQUIPO) falla(400, 'El equipo puede tener hasta ' + MAX_EQUIPO + ' personas.');
     const antes = nuevo ? null : u.permisos || [];
     Object.assign(u, { rol: 'equipo', permisos });
+    if (cargo !== null) u.cargo = cargo;
     if (nuevo) { u.equipoDesde = new Date().toISOString(); u.leidos = { todos: mensajes.lista.length }; }
     db.guardar();
     db.auditar({ evento: nuevo ? 'equipo_agregado' : 'equipo_permisos', usuario: ses.u.id, objetivo: u.id, antes, ahora: permisos, ip: ipCorta(req.ip) });
     return { ok: true, nuevo };
   });
 
+  ruta('POST', '/api/admin/equipo/cargo', { admin: true }, ({ req, ses, cuerpo }) => {
+    const u = D.usuarios[texto(cuerpo.id, 40)], cargo = cargoValido(cuerpo.cargo);
+    if (!esPersonal(u)) falla(404, 'Esa persona ya no está en el equipo.');
+    if (cargo !== (u.cargo || '')) {
+      u.cargo = cargo; db.guardar();
+      db.auditar({ evento: 'equipo_cargo', usuario: ses.u.id, objetivo: u.id, ip: ipCorta(req.ip) });
+    }
+    return { ok: true, cargo: cargoDe(u) };
+  });
+
   ruta('POST', '/api/admin/equipo/quitar', { admin: true }, ({ req, ses, cuerpo }) => {
     const u = D.usuarios[texto(cuerpo.id, 40)];
     if (!u || u.rol !== 'equipo') falla(404, 'Esa persona ya no está en el equipo.');
     u.rol = 'cliente';
-    delete u.permisos; delete u.foto; delete u.equipoDesde; delete u.leidos;
+    delete u.permisos; delete u.cargo; delete u.foto; delete u.equipoDesde; delete u.leidos;
     cerrarSesionesDe(u.id); // pierde el acceso en este mismo instante
     db.guardar();
     db.auditar({ evento: 'equipo_quitado', usuario: ses.u.id, objetivo: u.id, ip: ipCorta(req.ip) });
@@ -674,11 +693,24 @@ function crearServidor(opciones = {}) {
   });
 
   // ---------- Mensajes internos ----------
-  // Cada trabajador ve el canal de todos y su conversación con el dueño. El dueño ve todas: por ahí pasa todo.
+  // Canales: 'todos', el id de un trabajador (él y el dueño) o 'par:a:b' (dos trabajadores entre sí).
+  // Cada trabajador entra solo a los suyos. El dueño puede leerlos todos, y el chat lo avisa, pero en los de dos trabajadores no escribe.
+  const parDe = (a, b) => 'par:' + [a, b].sort().join(':');
+  const losDos = (canal) => (canal.startsWith('par:') ? canal.slice(4).split(':') : []);
+  const hablado = (canal) => mensajes.lista.some((m) => m.canal === canal);
   function canalDe(u, con) {
     if (con === 'todos') return 'todos';
-    if (u.rol !== 'admin') return u.id;
-    const t = D.usuarios[texto(con, 40)];
+    con = texto(con, 90);
+    if (u.rol !== 'admin') {
+      const par = losDos(con);
+      if (par.includes(u.id)) con = par.find((x) => x !== u.id);
+      const t = D.usuarios[con];
+      if (con === 'dueno' || con === u.id || (t && t.rol === 'admin')) return u.id;
+      if (!con || !((t && t.rol === 'equipo') || hablado(parDe(u.id, con)))) falla(404, 'Esa persona ya no está en el equipo.');
+      return parDe(u.id, con);
+    }
+    if (losDos(con).length) return hablado(con) ? con : falla(404, 'Esa conversación no existe.');
+    const t = D.usuarios[con];
     if (!t || (t.rol !== 'equipo' && !mensajes.lista.some((m) => m.canal === t.id))) falla(404, 'Esa persona ya no está en el equipo.');
     return t.id;
   }
@@ -687,11 +719,20 @@ function crearServidor(opciones = {}) {
     const fila = (id, nombre, canal, extra) => ({ id, nombre, ...mensajes.resumen(canal, u.id, leidos[canal] || 0), ...extra });
     const lista = [fila('todos', 'Todo el equipo', 'todos')];
     if (u.rol === 'admin') {
-      const ids = new Set(equipo().map((x) => x.id));
+      const ids = new Set(equipo().map((x) => x.id)), nombreDe = (id) => (D.usuarios[id] || { nombre: 'Cuenta borrada' }).nombre;
       for (const m of mensajes.lista) if (m.canal !== 'todos') ids.add(m.canal); // también lo hablado con quien ya salió
-      for (const id of ids) { const x = D.usuarios[id], ex = !x || x.rol !== 'equipo'; lista.push(fila(id, x ? x.nombre : 'Cuenta borrada', id, { salio: ex })); }
-    } else lista.push(fila('dueno', (duenos()[0] || { nombre: 'Administración' }).nombre, u.id, { cara: (duenos()[0] || {}).id }));
-    return { conversaciones: lista, integro: mensajes.integro, yo: u.id, gente: Object.fromEntries([...duenos(), ...equipo()].map((x) => [x.id, { nombre: x.nombre, foto: x.foto ? C.sha256(x.foto).slice(0, 8) : '' }])), archivos: { usado: archivos.usado(), cupo: archivos.cupo(), max: MAX, parte: PARTE } };
+      for (const id of ids) {
+        const par = losDos(id);
+        if (par.length) { lista.push(fila(id, par.map((x) => nombreDe(x).split(' ')[0]).join(' y '), id, { ajena: true, personas: par.map((x) => ({ id: x, nombre: nombreDe(x) })), nuevos: 0 })); continue; }
+        const x = D.usuarios[id], ex = !x || x.rol !== 'equipo'; lista.push(fila(id, x ? x.nombre : 'Cuenta borrada', id, { salio: ex })); }
+    } else {
+      lista.push(fila('dueno', (duenos()[0] || { nombre: 'Administración' }).nombre, u.id, { cara: (duenos()[0] || {}).id }));
+      const ids = new Set(equipo().map((x) => x.id));
+      for (const m of mensajes.lista) { const par = losDos(m.canal); if (par.includes(u.id)) par.forEach((x) => ids.add(x)); }
+      ids.delete(u.id);
+      for (const id of ids) { const x = D.usuarios[id]; lista.push(fila(id, x ? x.nombre : 'Cuenta borrada', parDe(u.id, id), { salio: !x || x.rol !== 'equipo' })); }
+    }
+    return { conversaciones: lista, integro: mensajes.integro, yo: u.id, gente: Object.fromEntries([...duenos(), ...equipo()].map((x) => [x.id, { nombre: x.nombre, cargo: cargoDe(x), foto: x.foto ? C.sha256(x.foto).slice(0, 8) : '' }])), archivos: { usado: archivos.usado(), cupo: archivos.cupo(), max: MAX, parte: PARTE } };
   });
   ruta('GET', '/api/equipo/mensajes', { personal: true, sobre: true }, ({ ses, url }) => {
     const antes = Number(url.searchParams.get('antes'));
@@ -707,7 +748,9 @@ function crearServidor(opciones = {}) {
   });
   function canalVivo(u, con) {
     const canal = canalDe(u, con);
-    if (u.rol === 'admin' && canal !== 'todos' && D.usuarios[canal].rol !== 'equipo') falla(400, 'Esa persona ya no está en el equipo.');
+    const par = losDos(canal), otro = par.length ? par.find((x) => x !== u.id) : u.rol === 'admin' && canal !== 'todos' ? canal : null;
+    if (par.length && !par.includes(u.id)) falla(403, 'Esa conversación es de dos trabajadores. Solo puedes leerla.');
+    if (otro && (D.usuarios[otro] || {}).rol !== 'equipo') falla(400, 'Esa persona ya no está en el equipo.');
     return canal;
   }
   const limpio = (v) => texto(v, 2000).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();
@@ -762,7 +805,7 @@ function crearServidor(opciones = {}) {
   ruta('POST', '/api/equipo/archivo/cancelar', { personal: true, sobre: true }, ({ ses, cuerpo }) => { archivos.cancelar(subidaDe(ses, cuerpo.id)); return { ok: true }; });
   ruta('GET', '/api/equipo/archivo', { personal: true, sobre: true }, ({ ses, url }) => {
     const m = mensajes.conArchivo(texto(url.searchParams.get('id'), 40)), a = m && m.archivo;
-    if (!a || (m.canal !== 'todos' && ses.u.rol !== 'admin' && m.canal !== ses.u.id) || !archivos.existe(a.id)) falla(404, 'Ese archivo ya no está.');
+    if (!a || (m.canal !== 'todos' && ses.u.rol !== 'admin' && m.canal !== ses.u.id && !losDos(m.canal).includes(ses.u.id)) || !archivos.existe(a.id)) falla(404, 'Ese archivo ya no está.');
     const n = Number(url.searchParams.get('n'));
     if (!Number.isInteger(n) || n < 0 || n >= Math.ceil(a.tam / PARTE)) falla(400, 'Esa parte no existe.');
     try { return new Bytes(archivos.leer(a, n)); } catch (e) { console.error('Archivo dañado:', e.message); return falla(500, 'Ese archivo está dañado.'); }

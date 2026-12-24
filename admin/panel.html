@@ -9,18 +9,18 @@
   <title>Panel | EasyPrint 3D</title>
   <meta name="theme-color" content="#F8F1E1">
   <link rel="icon" type="image/png" href="../assets/img/favicon.png">
-  <link rel="stylesheet" href="../assets/css/site.css?v=2026122415">
-  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122415">
-  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122415">
-  <script src="../assets/js/mantenimiento.js?v=2026122415"></script>
-  <script src="../assets/js/seguridad.js?v=2026122415"></script>
-  <script src="../assets/js/config.js?v=2026122415" defer></script>
-  <script src="../assets/js/main.js?v=2026122415" defer></script>
-  <script src="../assets/js/pedido-codigo.js?v=2026122415" defer></script>
-  <script src="../assets/js/sobre.js?v=2026122415" defer></script>
-  <script src="../assets/js/api.js?v=2026122415" defer></script>
-  <script src="../assets/js/admin-graficas.js?v=2026122415" defer></script>
-  <script src="../assets/js/admin-panel.js?v=2026122415" defer></script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=2026122416">
+  <link rel="stylesheet" href="../assets/css/cuenta.css?v=2026122416">
+  <link rel="stylesheet" href="../assets/css/panel.css?v=2026122416">
+  <script src="../assets/js/mantenimiento.js?v=2026122416"></script>
+  <script src="../assets/js/seguridad.js?v=2026122416"></script>
+  <script src="../assets/js/config.js?v=2026122416" defer></script>
+  <script src="../assets/js/main.js?v=2026122416" defer></script>
+  <script src="../assets/js/pedido-codigo.js?v=2026122416" defer></script>
+  <script src="../assets/js/sobre.js?v=2026122416" defer></script>
+  <script src="../assets/js/api.js?v=2026122416" defer></script>
+  <script src="../assets/js/admin-graficas.js?v=2026122416" defer></script>
+  <script src="../assets/js/admin-panel.js?v=2026122416" defer></script>
 </head>
 <body class="pagina-panel">
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -72,12 +72,14 @@
       <p class="panel__bajada" id="mensajes-bajada"></p>
       <div class="charla" id="charla">
         <div class="charla__lado">
-          <button class="charla__yo" type="button" id="cambiar-foto" title="Cambiar mi foto"><span id="mi-cara"></span><span><strong id="mi-nombre"></strong><small>Cambiar foto</small></span></button>
+          <button class="charla__yo" type="button" id="cambiar-foto" title="Cambiar mi foto"><span id="mi-cara"></span><span><strong id="mi-nombre"></strong><em id="mi-cargo"></em><small>Cambiar foto</small></span></button>
           <input id="mi-foto" type="file" accept="image/*" hidden>
+          <div class="charla__buscar"><label class="solo-lectores" for="buscar-persona">Buscar por nombre o cargo</label><input type="search" id="buscar-persona" maxlength="60" placeholder="Buscar nombre o cargo" autocomplete="off"></div>
+          <div class="charla__modos" role="group" aria-label="Qué lista ver"><button type="button" id="modo-chats" aria-pressed="true">Chats</button><button type="button" id="modo-empresa" aria-pressed="false">Empresa</button></div>
           <ul class="charla__canales" id="canales"></ul>
         </div>
         <div class="charla__caja">
-          <div class="tablero__cabeza charla__portada" id="charla-portada"><h2 id="charla-titulo">Todo el equipo</h2><div class="charla__caras" id="charla-caras"></div></div>
+          <div class="tablero__cabeza charla__portada" id="charla-portada"><button class="charla__volver" type="button" id="charla-volver" aria-label="Volver a la lista"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="charla__quien"><h2 id="charla-titulo">Todo el equipo</h2><p id="charla-cargo"></p></div><div class="charla__caras" id="charla-caras"></div></div>
           <div class="charla__hilo" id="hilo-mensajes" role="log" aria-live="polite" tabindex="0" aria-labelledby="charla-titulo"></div>
           <ul class="por-enviar" id="por-enviar" hidden></ul>
           <p class="mensaje" id="mensaje-error" role="alert"></p>
@@ -100,6 +102,8 @@
       <form class="grupo" id="form-equipo" novalidate>
         <h2 id="equipo-form-titulo">Dar acceso a alguien</h2>
         <div class="campo"><label for="equipo-correo">Correo de su cuenta</label><input type="email" id="equipo-correo" maxlength="254" autocomplete="off"><span class="campo__pista">Debe tener cuenta en la página.</span></div>
+        <div class="campo" id="equipo-campo-cargo"><label for="equipo-cargo">Cargo</label><input type="text" id="equipo-cargo" maxlength="40" list="cargos" autocomplete="off" placeholder="Ej.: Administrador"></div>
+        <datalist id="cargos"><option value="CEO"></option><option value="Administrador"></option><option value="Producción"></option><option value="Diseño 3D"></option><option value="Despachos"></option><option value="Atención al cliente"></option><option value="Ventas"></option><option value="Contabilidad"></option></datalist>
         <fieldset class="permisos"><legend>¿Qué puede hacer?</legend><div id="equipo-permisos"></div></fieldset>
         <div class="campo"><label for="equipo-clave">Tu contraseña, para confirmar</label><input type="password" id="equipo-clave" maxlength="128" autocomplete="current-password"></div>
         <p class="mensaje" id="equipo-mensaje" role="alert"></p>
