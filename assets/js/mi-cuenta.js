@@ -211,17 +211,15 @@
       }).then(function () { ocupado(f, false); });
   });
 
-  // ---------- Imagen de la cuenta ----------
+  // ---------- Paisaje del encabezado: cambia solo con la hora del cliente ----------
+  var PAISAJES = [[5, 'tatacoa'], [8, 'cerros'], [16, 'cocora'], [18.5, 'caribe'], [20, 'sierra'], [24, 'ciudad']]; // [hasta qué hora, imagen]
   function pintarPortada() {
-    $('portada').setAttribute('data-imagen', usuario.portada || 'cerros');
-    Array.prototype.forEach.call(document.querySelectorAll('#galeria-lista button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-imagen') === usuario.portada)); });
+    var d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+    $('portada').setAttribute('data-imagen', PAISAJES.filter(function (p) { return h < p[0]; })[0][1]);
   }
-  $('cambiar-portada').addEventListener('click', function () { $('galeria').showModal(); });
-  Array.prototype.forEach.call(document.querySelectorAll('#galeria-lista button'), function (b) {
-    b.addEventListener('click', function () {
-      A.post('portada', { portada: b.getAttribute('data-imagen') }).then(function (r) { usuario = r.usuario; pintarPortada(); $('galeria').close(); }).catch(function (err) { if (!fallo(err)) aviso(err.message, 'error'); });
-    });
-  });
+  pintarPortada();
+  setInterval(pintarPortada, 60000);
+
   Array.prototype.forEach.call(document.querySelectorAll('dialog'), function (d) {
     d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-cerrar]')) d.close(); });
   });
@@ -364,7 +362,6 @@
     pintarUsuario();
     llenarPerfil(usuario);
     pintarDirecciones();
-    pintarPortada();
     pintarDosPasos();
     try {
       var m = sessionStorage.getItem('ep3d_aviso');

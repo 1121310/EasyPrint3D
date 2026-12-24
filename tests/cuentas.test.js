@@ -330,7 +330,7 @@ test('sesiones: muestra el lugar, sin la IP, y se cierran una por una', async ()
   assert.equal(r.j.sesion, false);
 });
 
-test('direcciones: predilecta única, límite, dueño y portada', async () => {
+test('direcciones: predilecta única, límite y dueño', async () => {
   const n = navegador();
   await n.pedir('POST', '/api/registro', { nombre: 'Muchas Casas', correo: 'casas@correo.co', clave: CLAVE, acepta: true });
   const dir = (x) => ({ nombre: 'Casa', departamento: 'Bogotá D.C.', ciudad: 'Bogotá', direccion: 'Calle 45 # 13-20', ...x });
@@ -350,8 +350,6 @@ test('direcciones: predilecta única, límite, dueño y portada', async () => {
   assert.equal(r.j.usuario.direcciones[0].favorita, true, 'al borrar la predilecta, pasa a otra');
   for (let i = 0; i < 5; i++) await n.pedir('POST', '/api/direcciones/guardar', dir());
   assert.equal((await n.pedir('POST', '/api/direcciones/guardar', dir())).status, 400);
-  assert.equal((await n.pedir('POST', '/api/portada', { portada: 'caribe' })).j.usuario.portada, 'caribe');
-  assert.equal((await n.pedir('POST', '/api/portada', { portada: '../../etc' })).status, 400);
   // una cuenta vieja, con una sola dirección, no pierde nada
   const u = Object.values(srv.db.datos.usuarios).find((x) => x.correo === 'otro@correo.co');
   Object.assign(u, { direccion: 'Carrera 7 # 1-1', ciudad: 'Tunja' });

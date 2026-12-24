@@ -10,18 +10,18 @@
   <meta name="theme-color" content="#F5F5F6">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css?v=2026122405">
-  <link rel="stylesheet" href="assets/css/cuenta.css?v=2026122405">
-  <script src="assets/js/mantenimiento.js?v=2026122405"></script>
-  <script src="assets/js/filamento.js?v=2026122405"></script>
-  <script src="assets/js/seguridad.js?v=2026122405"></script>
-  <script src="assets/js/config.js?v=2026122405" defer></script>
-  <script src="assets/js/main.js?v=2026122405" defer></script>
-  <script src="assets/js/pedido-codigo.js?v=2026122405" defer></script>
-  <script src="assets/js/api.js?v=2026122405" defer></script>
-  <script src="assets/js/qr.js?v=2026122405" defer></script>
-  <script src="assets/js/mi-cuenta.js?v=2026122405" defer></script>
-  <script src="assets/js/visitas.js?v=2026122405" defer></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=2026122406">
+  <link rel="stylesheet" href="assets/css/cuenta.css?v=2026122406">
+  <script src="assets/js/mantenimiento.js?v=2026122406"></script>
+  <script src="assets/js/filamento.js?v=2026122406"></script>
+  <script src="assets/js/seguridad.js?v=2026122406"></script>
+  <script src="assets/js/config.js?v=2026122406" defer></script>
+  <script src="assets/js/main.js?v=2026122406" defer></script>
+  <script src="assets/js/pedido-codigo.js?v=2026122406" defer></script>
+  <script src="assets/js/api.js?v=2026122406" defer></script>
+  <script src="assets/js/qr.js?v=2026122406" defer></script>
+  <script src="assets/js/mi-cuenta.js?v=2026122406" defer></script>
+  <script src="assets/js/visitas.js?v=2026122406" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -49,7 +49,6 @@
         </div>
         <div class="tablero__acciones">
           <a class="boton boton--peq boton--vidrio" id="ir-panel" href="admin/panel.html" hidden>Panel de administración</a>
-          <button class="boton boton--peq boton--vidrio" type="button" id="cambiar-portada">Cambiar imagen</button>
           <button class="boton boton--peq boton--vidrio" type="button" id="salir">Cerrar sesión</button>
         </div>
       </div>
@@ -202,18 +201,6 @@
       <p class="mensaje" id="direccion-mensaje" role="alert"></p>
       <button class="boton boton--ancho" type="submit">Guardar dirección</button>
     </form>
-  </dialog>
-
-  <dialog class="galeria" id="galeria" aria-labelledby="galeria-titulo">
-    <div class="ficha__cabeza"><h2 id="galeria-titulo">Elige tu imagen</h2><button class="ficha__cerrar" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
-    <div class="galeria__lista" id="galeria-lista">
-      <button type="button" data-imagen="cerros"><img src="assets/portadas/cerros-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Cerros de Bogotá</span></button>
-      <button type="button" data-imagen="cocora"><img src="assets/portadas/cocora-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Valle de Cocora</span></button>
-      <button type="button" data-imagen="caribe"><img src="assets/portadas/caribe-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Atardecer en el Caribe</span></button>
-      <button type="button" data-imagen="tatacoa"><img src="assets/portadas/tatacoa-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Noche en la Tatacoa</span></button>
-      <button type="button" data-imagen="sierra"><img src="assets/portadas/sierra-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Sierra Nevada</span></button>
-      <button type="button" data-imagen="ciudad"><img src="assets/portadas/ciudad-mini.webp" alt="" width="420" height="228" loading="lazy"><span>Ciudad de noche</span></button>
-    </div>
   </dialog>
 </body>
 </html>
