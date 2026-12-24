@@ -62,6 +62,12 @@ instalar_app() {
   systemctl daemon-reload
   systemctl enable easyprint3d-web >/dev/null 2>&1
   systemctl restart easyprint3d-web
+  # Si ya conectaste la IA del asistente, también se actualiza (sin tocar tu clave)
+  if systemctl is-enabled --quiet easyprint3d-asistente 2>/dev/null; then
+    install -o root -g root -m 0644 "$AQUI/asistente/asistente.js" "$AQUI/../assets/js/config.js" /opt/easyprint3d/asistente/
+    install -o root -g root -m 0644 "$AQUI/systemd/easyprint3d-asistente.service" /etc/systemd/system/
+    systemctl daemon-reload; systemctl restart easyprint3d-asistente || true
+  fi
   for _ in $(seq 1 20); do
     if curl -fs http://127.0.0.1:8090/api/estado >/dev/null 2>&1; then echo "Cuentas: funcionando."; return 0; fi
     sleep 1

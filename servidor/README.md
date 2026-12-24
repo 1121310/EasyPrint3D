@@ -47,3 +47,21 @@ sudo bash servidor/admin.sh crear-admin       # tu cuenta de administrador
 - No se actualiza solo desde GitHub, a propósito: cada versión nueva se instala con `--solo-app`.
 - `admin.sh` también cambia la clave del administrador (`clave-admin`), quita los dos pasos si pierdes el celular (`quitar-dos-pasos`) y revisa el registro (`verificar`).
 - El modo mantenimiento de GitHub se apaga en `assets/js/mantenimiento.js` (`ACTIVO = false`).
+
+## Asistente con IA (opcional)
+
+El asistente de la página ya contesta solo lo común (precios, materiales, envíos, tiempos) sin IA y sin servicios externos.
+Para que también conteste lo demás, conecta la IA gratis de Cloudflare:
+
+```
+cd ~/EasyPrint3D && git pull origin main
+sudo bash servidor/instalar.sh --solo-app
+sudo bash servidor/asistente.sh
+```
+
+Pide el ID de la cuenta y una clave de API con permiso de Workers AI. La clave se pega solo en la Raspberry.
+
+- Corre en un programa aparte (`easyprint3d-asistente`), con otro usuario y sin acceso a cuentas ni pedidos.
+- Límites: 8 preguntas cada 10 minutos por visitante y 400 al día. Si se acaba el cupo, sigue con lo que sabe.
+- Un filtro bloquea enlaces, teléfonos y precios que no estén en `config.js`.
+- Apagarla y borrar la clave: `sudo bash servidor/asistente.sh apagar`
