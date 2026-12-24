@@ -5,6 +5,8 @@
 #   sudo bash servidor/instalar.sh --carpeta-compartida   además crea la carpeta de red "adjuntos"
 #                                                          para dejar archivos de clientes desde tu PC
 #
+#   sudo bash servidor/instalar.sh --solo-app              solo instala o actualiza las cuentas (rápido)
+#
 # Se puede volver a ejecutar sin problema: deja todo en el mismo estado.
 # Qué hace (detalle en el Plan de seguridad):
 #   - Actualiza el sistema y deja las actualizaciones de seguridad automáticas (con reinicio a las 4:30 a. m.).
@@ -18,7 +20,13 @@
 set -Eeuo pipefail
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPARTIR=0
-[[ "${1:-}" == "--carpeta-compartida" ]] && COMPARTIR=1
+SOLO_APP=0
+case "${1:-}" in
+  --carpeta-compartida) COMPARTIR=1 ;;
+  --solo-app) SOLO_APP=1 ;;
+  "") ;;
+  *) echo "Opción desconocida: $1" >&2; exit 2 ;;
+esac
 
 paso() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 aviso() { printf '\033[1;33m[!] %s\033[0m\n' "$*"; }
@@ -34,6 +42,45 @@ if id "$USUARIO_SERVICIO" >/dev/null 2>&1 && (( $(id -u "$USUARIO_SERVICIO") >= 
   echo "Ya existe un usuario normal llamado $USUARIO_SERVICIO; el servicio necesita uno sin privilegios con ese nombre." >&2; exit 1
 fi
 
+instalar_nginx() {
+  install -o root -g root -m 0644 "$AQUI/nginx-easyprint3d.conf" /etc/nginx/sites-available/easyprint3d
+  install -o root -g root -m 0644 "$AQUI/nginx-cabeceras.conf" /etc/nginx/snippets/easyprint3d-cabeceras.conf
+  ln -sfn /etc/nginx/sites-available/easyprint3d /etc/nginx/sites-enabled/easyprint3d
+  rm -f /etc/nginx/sites-enabled/default
+  sed -i 's/^\(\s*\)#\?\s*server_tokens .*/\1server_tokens off;/' /etc/nginx/nginx.conf
+  nginx -t
+  systemctl enable --now nginx >/dev/null && systemctl reload nginx
+}
+
+# El programa de cuentas NO se actualiza solo desde GitHub: maneja datos de clientes, así que cada
+# versión nueva la instalas tú con --solo-app. Si alguien entrara a tu GitHub, no llegaría a esos datos.
+instalar_app() {
+  id ep3d-web >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin ep3d-web
+  install -d -o root -g root -m 0755 /opt/easyprint3d /opt/easyprint3d/app
+  install -o root -g root -m 0644 "$AQUI"/app/*.js "$AQUI/../assets/js/pedido-codigo.js" /opt/easyprint3d/app/
+  install -o root -g root -m 0644 "$AQUI/systemd/easyprint3d-web.service" /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable easyprint3d-web >/dev/null 2>&1
+  systemctl restart easyprint3d-web
+  for _ in $(seq 1 20); do
+    if curl -fs http://127.0.0.1:8090/api/estado >/dev/null 2>&1; then echo "Cuentas: funcionando."; return 0; fi
+    sleep 1
+  done
+  aviso "El servidor de cuentas no respondió. Mira el motivo con: sudo journalctl -u easyprint3d-web -n 30 --no-pager"
+  return 1
+}
+
+if (( SOLO_APP )); then
+  [[ -x /usr/bin/node && -d /etc/nginx ]] || { echo "Primero haz la instalación completa: sudo bash $0" >&2; exit 1; }
+  paso "Cuentas de clientes"
+  instalar_app
+  instalar_nginx
+  sudo -u ep3d /opt/easyprint3d/publicar.sh || aviso "La página se publicará sola en unos minutos."
+  paso "Listo"
+  echo "Si aún no tienes tu cuenta de administrador: sudo bash $AQUI/admin.sh crear-admin"
+  exit 0
+fi
+
 # Red de la casa (para permitir SSH solo desde ahí)
 RED_LOCAL="$(ip -o -f inet addr show scope global | awk '{print $4; exit}')"
 RED_LOCAL="$(python3 -c "import ipaddress,sys; print(ipaddress.ip_network(sys.argv[1], strict=False))" "$RED_LOCAL" 2>/dev/null || echo 192.168.0.0/16)"
@@ -43,7 +90,7 @@ export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 apt-get update -q
 apt-get full-upgrade -y -q
 apt-get install -y -q nginx git nodejs rsync file unzip ufw unattended-upgrades apt-listchanges \
-  clamav clamav-freshclam needrestart
+  clamav clamav-freshclam needrestart curl
 apt-get autoremove -y -q
 
 paso "2/9 Actualizaciones de seguridad automáticas"
@@ -169,13 +216,8 @@ install -d -o root -g root -m 0755 /opt/easyprint3d
 install -o root -g root -m 0755 "$AQUI/publicar.sh" "$AQUI/revisar-adjuntos.sh" /opt/easyprint3d/
 
 paso "7/9 Servidor web (solo dentro de la Pi)"
-install -o root -g root -m 0644 "$AQUI/nginx-easyprint3d.conf" /etc/nginx/sites-available/easyprint3d
-install -o root -g root -m 0644 "$AQUI/nginx-cabeceras.conf" /etc/nginx/snippets/easyprint3d-cabeceras.conf
-ln -sfn /etc/nginx/sites-available/easyprint3d /etc/nginx/sites-enabled/easyprint3d
-rm -f /etc/nginx/sites-enabled/default
-sed -i 's/^\(\s*\)#\?\s*server_tokens .*/\1server_tokens off;/' /etc/nginx/nginx.conf
-nginx -t
-systemctl enable --now nginx >/dev/null && systemctl reload nginx
+instalar_app || true   # si falla, la página igual queda publicada
+instalar_nginx
 
 paso "8/9 Antivirus y servicios automáticos"
 # Al actualizar firmas, freshclam las prueba cargándolas otra vez: eso duplica la memoria y no cabe en 1 GB

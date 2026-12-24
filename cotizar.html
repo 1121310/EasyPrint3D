@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Cotizar impresión 3D | EasyPrint 3D</title>
   <meta name="description" content="Sube tu archivo STL, elige material, calidad y ciudad de envío, y mira el precio de tu impresión 3D al instante.">
@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/mantenimiento.js"></script>
   <script src="assets/js/seguridad.js"></script>
   <script src="assets/js/config.js" defer></script>
   <script src="assets/js/main.js" defer></script>
@@ -18,7 +19,9 @@
   <script src="assets/js/precio.js" defer></script>
   <script src="assets/js/pedido-codigo.js" defer></script>
   <script src="assets/js/visor3d.js" defer></script>
+  <script src="assets/js/api.js" defer></script>
   <script src="assets/js/cotizar.js" defer></script>
+  <script src="assets/js/visitas.js" defer></script>
 </head>
 <body class="con-barra">
   <a class="salto" href="#cotizacion">Saltar al formulario</a>
@@ -35,6 +38,7 @@
         <li><a href="index.html#guia">Prepara tu archivo</a></li>
         <li><a href="index.html#envios">Envíos</a></li>
         <li><a href="pedido.html">Ver mi pedido</a></li>
+        <li><a href="cuenta.html">Mi cuenta</a></li>
         <li><a class="boton boton--peq" href="cotizar.html" aria-current="page">Cotizar</a></li>
       </ul>
     </div>
@@ -170,6 +174,7 @@
 
         <fieldset class="bloque" id="datos">
           <legend>5. Tus datos</legend>
+          <p class="bloque__ayuda" id="aviso-cuenta" hidden>Tienes la sesión abierta: este pedido quedará guardado en <a href="mi-cuenta.html">Mi cuenta</a>.</p>
           <div class="campos">
             <div class="campo">
               <label for="nombre">Nombre</label>

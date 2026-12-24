@@ -33,3 +33,17 @@ tail -f /var/log/easyprint3d/publicar.log
 tail -f /var/log/easyprint3d/adjuntos.log
 sudo ufw status verbose
 ```
+
+## Cuentas, panel y estadísticas
+
+```
+cd ~/EasyPrint3D && git pull
+sudo bash servidor/instalar.sh --solo-app     # instala o actualiza las cuentas
+sudo bash servidor/admin.sh crear-admin       # tu cuenta de administrador
+```
+
+- El programa vive en `servidor/app/` (Node.js, sin paquetes externos) y corre en 127.0.0.1:8090; nginx solo le pasa `/api/`.
+- Los datos quedan cifrados en `/var/lib/easyprint3d-web`. **Haz una copia de esa carpeta completa** (incluye `claves.json`: sin ella los datos no se pueden abrir).
+- No se actualiza solo desde GitHub, a propósito: cada versión nueva se instala con `--solo-app`.
+- `admin.sh` también cambia la clave del administrador (`clave-admin`), quita los dos pasos si pierdes el celular (`quitar-dos-pasos`) y revisa el registro (`verificar`).
+- El modo mantenimiento de GitHub se apaga en `assets/js/mantenimiento.js` (`ACTIVO = false`).

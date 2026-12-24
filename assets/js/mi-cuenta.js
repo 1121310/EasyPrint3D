@@ -1,0 +1,309 @@
+/* EasyPrint3D — Mi cuenta: pedidos y envíos, datos de envío y seguridad. Todo se pinta con textContent. */
+(function () {
+  'use strict';
+  var A = window.EP3DApi, el = window.EPel, P = window.EPPedido;
+  function $(id) { return document.getElementById(id); }
+  if (!A || !$('lista-pedidos')) return;
+
+  var usuario = null;
+  var PASOS = {
+    recibido: ['Cotización recibida', 'Revisamos tu archivo y te escribimos con el valor final.'],
+    confirmado: ['Pago confirmado', 'Tu pieza entró a la fila de impresión.'],
+    impresion: ['En impresión', 'La impresora está construyendo tu pieza capa por capa.'],
+    calidad: ['Control de calidad', 'Retiramos soportes, aplicamos el acabado y verificamos medidas.'],
+    enviado: ['Enviado', 'Tu paquete va en camino.'],
+    entregado: ['Entregado', 'Tu pieza llegó. Gracias por imprimir con nosotros.'],
+    cancelado: ['Cancelado', 'Este pedido se canceló. Escríbenos si tienes dudas.']
+  };
+  var TRANSPORTADORAS = {
+    servientrega: 'https://www.servientrega.com/', interrapidisimo: 'https://www.interrapidisimo.com/',
+    coordinadora: 'https://www.coordinadora.com/', envia: 'https://envia.co/', deprisa: 'https://www.deprisa.com/', tcc: 'https://tcc.com.co/'
+  };
+  var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  var fechaBogota = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' });
+  var fechaHora = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  function fecha(iso) { return /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? fechaCorta.format(new Date(iso.slice(0, 10) + 'T12:00:00Z')) : ''; }
+
+  function fallo(err) {
+    if (err && err.datos && err.datos.sinSesion) { A.pedirSesion('mi-cuenta.html'); return true; }
+    if (err && err.sinServidor) { aviso(err.message, 'error'); return true; }
+    return false;
+  }
+  function aviso(texto, tipo) {
+    var a = $('aviso');
+    a.textContent = texto;
+    a.setAttribute('data-tipo', tipo || 'ok');
+    a.hidden = !texto;
+  }
+  function mensaje(id, texto, tipo) { $(id).textContent = texto || ''; $(id).setAttribute('data-tipo', tipo || 'error'); }
+  function ocupado(form, si) { var b = form.querySelector('button[type="submit"]'); if (b) b.disabled = si; }
+
+  // ---------- Secciones (con el # de la dirección) ----------
+  function verSeccion() {
+    var id = (location.hash || '#pedidos').slice(1);
+    if (['pedidos', 'datos', 'seguridad'].indexOf(id) < 0) id = 'pedidos';
+    ['pedidos', 'datos', 'seguridad'].forEach(function (s) { $(s).hidden = s !== id; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-seccion]'), function (a) {
+      if (a.getAttribute('data-seccion') === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+    if (id === 'seguridad' && usuario) cargarSesiones();
+  }
+  window.addEventListener('hashchange', verSeccion);
+
+  // ---------- Pedidos ----------
+  function tarjetaPedido(p) {
+    var orden = P.ESTADOS;
+    var actual = orden.indexOf(p.estado);
+    var cancelado = p.estado === 'cancelado';
+    var li = el('li', { 'class': 'pedido', 'data-estado': p.estado });
+    var cabeza = el('div', { 'class': 'pedido__cabeza' });
+    var t = el('div');
+    t.appendChild(el('p', { 'class': 'pedido__codigo' }, p.codigo));
+    t.appendChild(el('h2', { 'class': 'pedido__titulo' }, (PASOS[p.estado] || PASOS.recibido)[0]));
+    cabeza.appendChild(t);
+    cabeza.appendChild(el('span', { 'class': 'pedido__fecha' }, 'Desde el ' + fechaBogota.format(new Date(p.creado))));
+    li.appendChild(cabeza);
+    li.appendChild(el('p', { 'class': 'pedido__texto' }, (PASOS[p.estado] || PASOS.recibido)[1]));
+
+    if (!cancelado) {
+      var fechas = {};
+      (p.historial || []).forEach(function (h) { fechas[h.estado] = fecha(h.fecha); });
+      var pasos = el('ol', { 'class': 'pedido__pasos', 'aria-label': 'Avance del pedido' });
+      orden.forEach(function (k, i) {
+        var paso = el('li', { 'data-estado': i < actual ? 'hecho' : i === actual ? 'actual' : 'pendiente' });
+        if (i === actual) paso.setAttribute('aria-current', 'step');
+        paso.appendChild(el('span', { 'class': 'pedido__punto' }));
+        paso.appendChild(el('span', { 'class': 'pedido__nombre' }, PASOS[k][0]));
+        paso.appendChild(el('span', { 'class': 'pedido__dia' }, fechas[k] || ''));
+        pasos.appendChild(paso);
+      });
+      li.appendChild(pasos);
+    }
+
+    var guia = String(p.guia || '').replace(/[^A-Za-z0-9-]/g, '');
+    if (guia) {
+      var g = el('div', { 'class': 'pedido__guia' });
+      g.appendChild(el('span', null, (p.transportadora || 'Transportadora') + ' · guía '));
+      g.appendChild(el('strong', null, guia));
+      var url = TRANSPORTADORAS[String(p.transportadora || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')];
+      if (url) {
+        var a = el('a', { 'class': 'enlace', rel: 'noopener noreferrer', target: '_blank' }, 'Rastrear');
+        a.href = url;
+        g.appendChild(a);
+      }
+      var copiar = el('button', { type: 'button', 'class': 'enlace-boton' }, 'Copiar guía');
+      copiar.addEventListener('click', function () {
+        if (navigator.clipboard) navigator.clipboard.writeText(guia).then(function () { copiar.textContent = 'Copiada'; });
+      });
+      g.appendChild(copiar);
+      li.appendChild(g);
+    }
+    if (p.nota) li.appendChild(el('p', { 'class': 'pedido__nota' }, p.nota));
+    if (p.resumen) li.appendChild(el('p', { 'class': 'pedido__resumen' }, p.resumen));
+    return li;
+  }
+
+  function cargarPedidos() {
+    return A.get('mis-pedidos').then(function (r) {
+      var lista = $('lista-pedidos');
+      lista.textContent = '';
+      r.pedidos.forEach(function (p) { lista.appendChild(tarjetaPedido(p)); });
+      $('sin-pedidos').hidden = r.pedidos.length > 0;
+      $('resumen-pedidos').hidden = r.pedidos.length === 0;
+      var c = { activos: 0, camino: 0, entregados: 0 };
+      r.pedidos.forEach(function (p) {
+        if (p.estado === 'enviado') c.camino++; else if (p.estado === 'entregado') c.entregados++; else if (p.estado !== 'cancelado') c.activos++;
+      });
+      $('cuenta-activos').textContent = c.activos;
+      $('cuenta-camino').textContent = c.camino;
+      $('cuenta-entregados').textContent = c.entregados;
+    }).catch(fallo);
+  }
+
+  $('form-vincular').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this;
+    var codigo = P.normalizar($('vincular-codigo').value);
+    if (!codigo) { mensaje('vincular-mensaje', 'El código se ve así: EP-XXXXX-XXXXX.'); return; }
+    ocupado(f, true);
+    A.post('pedidos/vincular', { codigo: codigo }).then(function () {
+      $('vincular-codigo').value = '';
+      mensaje('vincular-mensaje', 'Pedido ' + codigo + ' agregado.', 'ok');
+      return cargarPedidos();
+    }).catch(function (err) { if (!fallo(err)) mensaje('vincular-mensaje', err.message); })
+      .then(function () { ocupado(f, false); });
+  });
+
+  // ---------- Datos de envío ----------
+  function llenarPerfil(u) {
+    $('perfil-nombre').value = u.nombre || '';
+    $('perfil-telefono').value = u.telefono || '';
+    $('perfil-ciudad').value = u.ciudad || '';
+    $('perfil-direccion').value = u.direccion || '';
+  }
+  $('form-perfil').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this;
+    ocupado(f, true);
+    A.post('perfil', {
+      nombre: $('perfil-nombre').value, telefono: $('perfil-telefono').value,
+      ciudad: $('perfil-ciudad').value, direccion: $('perfil-direccion').value
+    }).then(function (r) { usuario = r.usuario; pintarUsuario(); mensaje('perfil-mensaje', 'Datos guardados.', 'ok'); })
+      .catch(function (err) { if (!fallo(err)) mensaje('perfil-mensaje', err.message); })
+      .then(function () { ocupado(f, false); });
+  });
+
+  // ---------- Seguridad ----------
+  function pintarEscudo(numSesiones) {
+    var items = [
+      [true, 'Contraseña de 12 caracteres o más, guardada con scrypt'],
+      [true, 'Datos cifrados con AES-256 en nuestro servidor'],
+      [usuario.dosPasos, usuario.dosPasos ? 'Verificación en dos pasos activa' : 'Activa la verificación en dos pasos'],
+      [numSesiones <= 2, numSesiones <= 2 ? 'Pocas sesiones abiertas' : 'Tienes ' + numSesiones + ' sesiones abiertas: cierra las que no reconozcas']
+    ];
+    var lista = $('escudo-lista');
+    lista.textContent = '';
+    var ok = 0;
+    items.forEach(function (it) { if (it[0]) ok++; lista.appendChild(el('li', { 'data-ok': String(!!it[0]) }, it[1])); });
+    $('escudo-relleno').setAttribute('data-nivel', String(ok));
+    $('escudo-titulo').textContent = ok === 4 ? 'Protección máxima' : ok === 3 ? 'Protección alta' : 'Protección básica';
+  }
+
+  function pintarDosPasos() {
+    var activo = usuario.dosPasos;
+    $('dos-pasos-estado').textContent = activo ? 'Activa. Al entrar te pediremos un código de tu celular.' : 'Desactivada.';
+    $('dos-pasos-apagado').hidden = activo;
+    $('form-dos-pasos-quitar').hidden = !activo;
+    $('dos-pasos-configurar').hidden = true;
+  }
+
+  $('dos-pasos-iniciar').addEventListener('click', function () {
+    var b = this;
+    b.disabled = true;
+    A.post('dos-pasos/iniciar').then(function (r) {
+      $('dos-pasos-secreto').textContent = r.secreto.match(/.{1,4}/g).join(' ');
+      $('dos-pasos-uri').href = r.uri;
+      $('dos-pasos-apagado').hidden = true;
+      $('dos-pasos-configurar').hidden = false;
+      $('activar-codigo').focus();
+    }).catch(function (err) { if (!fallo(err)) aviso(err.message, 'error'); }).then(function () { b.disabled = false; });
+  });
+
+  var respaldoTexto = '';
+  $('form-dos-pasos-activar').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this;
+    ocupado(f, true);
+    A.post('dos-pasos/activar', { codigo: $('activar-codigo').value }).then(function (r) {
+      usuario.dosPasos = true;
+      $('dos-pasos-configurar').hidden = true;
+      var lista = $('respaldo-lista');
+      lista.textContent = '';
+      r.respaldo.forEach(function (c) { lista.appendChild(el('li', null, c)); });
+      respaldoTexto = 'Códigos de respaldo de EasyPrint 3D (' + usuario.correo + ')\nCada uno sirve una sola vez.\n\n' + r.respaldo.join('\n') + '\n';
+      $('dos-pasos-respaldo').hidden = false;
+      pintarDosPasos();
+      $('dos-pasos-apagado').hidden = true;
+      cargarSesiones();
+      if (usuario.rol === 'admin') $('ir-panel').hidden = false;
+    }).catch(function (err) { if (!fallo(err)) mensaje('activar-mensaje', err.message); }).then(function () { ocupado(f, false); });
+  });
+
+  $('respaldo-descargar').addEventListener('click', function () {
+    var url = URL.createObjectURL(new Blob([respaldoTexto], { type: 'text/plain' }));
+    var a = el('a', { download: 'easyprint3d-codigos-respaldo.txt' });
+    a.href = url;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  $('form-dos-pasos-quitar').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this;
+    ocupado(f, true);
+    A.post('dos-pasos/desactivar', { clave: $('quitar-clave').value }).then(function () {
+      usuario.dosPasos = false;
+      f.reset();
+      $('dos-pasos-respaldo').hidden = true;
+      pintarDosPasos();
+      cargarSesiones();
+    }).catch(function (err) { if (!fallo(err)) mensaje('quitar-mensaje', err.message); }).then(function () { ocupado(f, false); });
+  });
+
+  $('form-clave').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this;
+    ocupado(f, true);
+    A.post('clave', { actual: $('clave-actual').value, nueva: $('clave-nueva').value }).then(function () {
+      f.reset();
+      mensaje('clave-mensaje', 'Contraseña cambiada. Cerramos tus otras sesiones.', 'ok');
+      cargarSesiones();
+    }).catch(function (err) { if (!fallo(err)) mensaje('clave-mensaje', err.message); }).then(function () { ocupado(f, false); });
+  });
+
+  function nombreAgente(a) {
+    a = String(a || '');
+    var nav = /Edg\//.test(a) ? 'Edge' : /OPR\//.test(a) ? 'Opera' : /Chrome\//.test(a) ? 'Chrome' : /Firefox\//.test(a) ? 'Firefox' : /Safari\//.test(a) ? 'Safari' : 'Navegador';
+    var so = /Android/.test(a) ? 'Android' : /iPhone|iPad/.test(a) ? 'iPhone' : /Windows/.test(a) ? 'Windows' : /Mac OS/.test(a) ? 'Mac' : /Linux/.test(a) ? 'Linux' : '';
+    return nav + (so ? ' en ' + so : '');
+  }
+  function cargarSesiones() {
+    return A.get('sesiones').then(function (r) {
+      var lista = $('lista-sesiones');
+      lista.textContent = '';
+      r.sesiones.forEach(function (s) {
+        var li = el('li', { 'class': 'sesion' + (s.actual ? ' sesion--actual' : '') });
+        li.appendChild(el('strong', null, nombreAgente(s.agente) + (s.actual ? ' (esta)' : '')));
+        li.appendChild(el('span', null, 'Red ' + s.ip + ' · activa ' + fechaHora.format(new Date(s.vista))));
+        lista.appendChild(li);
+      });
+      $('cerrar-otras').hidden = r.sesiones.length < 2;
+      pintarEscudo(r.sesiones.length);
+    }).catch(fallo);
+  }
+  $('cerrar-otras').addEventListener('click', function () {
+    A.post('sesiones/cerrar-otras').then(cargarSesiones).catch(fallo);
+  });
+
+  $('form-borrar').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this;
+    ocupado(f, true);
+    A.post('cuenta/borrar', { clave: $('borrar-clave').value }).then(function () {
+      location.replace('index.html');
+    }).catch(function (err) { if (!fallo(err)) mensaje('borrar-mensaje', err.message); }).then(function () { ocupado(f, false); });
+  });
+
+  $('salir').addEventListener('click', function () {
+    A.post('salir').catch(function () { /* igual sale */ }).then(function () { location.replace('cuenta.html'); });
+  });
+
+  // ---------- Inicio ----------
+  function pintarUsuario() {
+    var primer = String(usuario.nombre || '').split(' ')[0];
+    $('hola').textContent = 'Hola, ' + primer;
+    $('correo-usuario').textContent = usuario.correo;
+    $('ir-panel').hidden = usuario.rol !== 'admin';
+  }
+
+  A.sesion().then(function (r) {
+    if (!r.sesion) { A.pedirSesion('mi-cuenta.html' + location.hash); return; }
+    usuario = r.usuario;
+    pintarUsuario();
+    llenarPerfil(usuario);
+    pintarDosPasos();
+    try {
+      var m = sessionStorage.getItem('ep3d_aviso');
+      if (m) { aviso(m, 'error'); sessionStorage.removeItem('ep3d_aviso'); }
+    } catch (x) { /* nada */ }
+    if (usuario.rol === 'admin' && !usuario.dosPasos) {
+      aviso('Eres administrador: activa la verificación en dos pasos para poder usar el panel.', 'error');
+      if (!location.hash) location.hash = '#seguridad';
+    }
+    verSeccion();
+    $('contenido').setAttribute('aria-busy', 'false');
+    return Promise.all([cargarPedidos(), cargarSesiones()]);
+  }).catch(fallo);
+})();

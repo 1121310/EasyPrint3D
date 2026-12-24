@@ -1,0 +1,581 @@
+// EasyPrint 3D — servidor de cuentas y pedidos. Corre SOLO dentro de la Raspberry (127.0.0.1);
+// nginx le pasa únicamente las rutas /api/. Sin paquetes externos: solo Node.js.
+//
+//   EP3D_DATOS=/var/lib/easyprint3d-web EP3D_PUERTO=8090 node servidor.js
+'use strict';
+const http = require('node:http');
+const crypto = require('node:crypto');
+const path = require('node:path');
+const C = require('./cripto');
+const { Almacen } = require('./almacen');
+const { Estadisticas, diaDe } = require('./estadisticas');
+const fs = require('node:fs');
+// En la Pi el archivo se copia junto al servidor; en el repositorio está en assets/js
+const Codigo = require(fs.existsSync(path.join(__dirname, 'pedido-codigo.js')) ? './pedido-codigo.js' : '../../assets/js/pedido-codigo.js');
+
+const ESTADOS = Codigo.ESTADOS.concat(['cancelado']);
+const MIN = 60 * 1000;
+const SESION_INACTIVA = 30 * MIN, SESION_INACTIVA_ADMIN = 15 * MIN, SESION_MAXIMA = 12 * 60 * MIN;
+const COOKIE = '__Host-ep3d';
+const MAX_CUERPO = 8 * 1024;
+const MAX_PEDIDOS_CLIENTE = 50;
+
+// Contraseñas que aparecen primero en cualquier filtración (en español e inglés)
+const COMUNES = new Set(`123456789012 contraseña123 contrasena123 password1234 qwertyuiop12 colombia2026
+colombia1234 bogota123456 medellin1234 123456789abc abc123456789 iloveyou1234 teamo1234567 1q2w3e4r5t6y
+qwerty123456 admin1234567 easyprint3d1 easyprint123 imprimeeasy3d impresion3d1 000000000000 111111111111
+contraseña12 millonarios1 nacional1234 america12345 superman1234 batman123456 dragonball12 futbol123456
+password123! Password1234 Contraseña1! qazwsxedcrfv asdfghjklñ12 zxcvbnm12345 123123123123`.split(/\s+/));
+
+// ---------------- Límites de intentos (por IP y por cuenta) ----------------
+class Limites {
+  constructor() { this.cubos = new Map(); setInterval(() => this.limpiar(), 5 * MIN).unref(); }
+  // true si todavía hay cupo
+  permitir(clave, max, ventanaMs) {
+    const ahora = Date.now();
+    let c = this.cubos.get(clave);
+    if (!c || c.fin <= ahora) { c = { n: 0, fin: ahora + ventanaMs }; this.cubos.set(clave, c); }
+    c.n++;
+    return c.n <= max;
+  }
+  reiniciar(clave) { this.cubos.delete(clave); }
+  limpiar() { const a = Date.now(); for (const [k, c] of this.cubos) if (c.fin <= a) this.cubos.delete(k); }
+}
+
+class ErrorApi extends Error {
+  constructor(codigo, mensaje, extra) { super(mensaje); this.codigo = codigo; this.extra = extra; }
+}
+const falla = (codigo, mensaje, extra) => { throw new ErrorApi(codigo, mensaje, extra); };
+
+// ---------------- Validación ----------------
+const texto = (v, max) => (typeof v === 'string' ? v.normalize('NFC').trim().slice(0, max) : '');
+const sinControl = (s) => !/[\u0000-\u001f\u007f<>]/.test(s);
+function correoValido(v) {
+  const c = texto(v, 254).toLowerCase();
+  return /^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$/.test(c) ? c : null;
+}
+function nombreValido(v) {
+  const n = texto(v, 60).replace(/\s+/g, ' ');
+  return n.length >= 2 && /^[\p{L}\p{M} .'-]+$/u.test(n) ? n : null;
+}
+function problemaClave(clave, correo) {
+  if (typeof clave !== 'string') return 'Escribe una contraseña.';
+  if (clave.length < 12) return 'La contraseña debe tener al menos 12 caracteres.';
+  if (clave.length > 128) return 'La contraseña es demasiado larga (máximo 128).';
+  if (/^(.)\1+$/.test(clave)) return 'La contraseña no puede ser un solo carácter repetido.';
+  if (COMUNES.has(clave.toLowerCase()) || COMUNES.has(clave)) return 'Esa contraseña es de las más usadas. Elige otra.';
+  const usuario = String(correo || '').split('@')[0];
+  if (usuario.length >= 4 && clave.toLowerCase().includes(usuario)) return 'La contraseña no puede contener tu correo.';
+  if (new Set(clave).size < 5) return 'Usa más variedad de caracteres.';
+  return null;
+}
+const ipCorta = (ip) => String(ip).includes(':') ? String(ip).split(':').slice(0, 3).join(':') + '::' : String(ip).replace(/\.\d+$/, '.0');
+
+function crearServidor(opciones = {}) {
+  const db = new Almacen(opciones.dir || process.env.EP3D_DATOS || path.join(__dirname, 'datos'));
+  const D = db.datos;
+  const pimienta = db.claves.pimienta;
+  const stats = new Estadisticas(db.dir, db.claves.datos);
+  setInterval(() => { try { stats.guardar(); } catch (e) { console.error(e); } }, MIN).unref();
+  const lim = new Limites();
+  const pasos2fa = new Map(); // fichas temporales entre la contraseña y el código de 2 pasos
+
+  setInterval(() => {
+    const a = Date.now();
+    let cambio = false;
+    for (const [h, s] of Object.entries(D.sesiones)) if (sesionVencida(s, a)) { delete D.sesiones[h]; cambio = true; }
+    for (const [h, r] of Object.entries(D.restablecer)) if (r.expira < a) { delete D.restablecer[h]; cambio = true; }
+    for (const [k, p] of pasos2fa) if (p.expira < a) pasos2fa.delete(k);
+    if (cambio) db.guardar();
+  }, 5 * MIN).unref();
+
+  function sesionVencida(s, ahora = Date.now()) {
+    const u = D.usuarios[s.usuario];
+    const inactiva = u && u.rol === 'admin' ? SESION_INACTIVA_ADMIN : SESION_INACTIVA;
+    return !u || u.bloqueado || ahora - s.vista > inactiva || ahora - s.creada > SESION_MAXIMA;
+  }
+
+  function cookies(req) {
+    const out = {};
+    for (const par of String(req.headers.cookie || '').split(';')) {
+      const i = par.indexOf('=');
+      if (i > 0) out[par.slice(0, i).trim()] = par.slice(i + 1).trim();
+    }
+    return out;
+  }
+
+  function sesionDe(req) {
+    const tok = cookies(req)[COOKIE];
+    if (!tok || !/^[A-Za-z0-9_-]{43}$/.test(tok)) return null;
+    const h = C.sha256(tok);
+    const s = D.sesiones[h];
+    if (!s) return null;
+    if (sesionVencida(s)) { delete D.sesiones[h]; db.guardar(); return null; }
+    s.vista = Date.now();
+    return { hash: h, s, u: D.usuarios[s.usuario] };
+  }
+
+  function nuevaSesion(res, req, usuario) {
+    const tok = C.ficha(32);
+    const s = { usuario: usuario.id, creada: Date.now(), vista: Date.now(), csrf: C.ficha(24),
+      ip: ipCorta(req.ip), agente: texto(req.headers['user-agent'], 120) };
+    D.sesiones[C.sha256(tok)] = s;
+    usuario.ultimoAcceso = new Date().toISOString();
+    db.guardar();
+    res.setHeader('Set-Cookie', `${COOKIE}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESION_MAXIMA / 1000}`);
+    return s;
+  }
+  function borrarCookie(res) {
+    res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
+  }
+  function cerrarSesionesDe(idUsuario, salvo) {
+    for (const [h, s] of Object.entries(D.sesiones)) if (s.usuario === idUsuario && h !== salvo) delete D.sesiones[h];
+  }
+
+  const publico = (u) => ({ nombre: u.nombre, correo: u.correo, rol: u.rol, dosPasos: !!(u.totp && u.totp.activo),
+    telefono: u.telefono || '', ciudad: u.ciudad || '', direccion: u.direccion || '', creado: u.creado });
+
+  function vistaPedido(p, completo) {
+    const v = { codigo: p.codigo, estado: p.estado, historial: p.historial, guia: p.guia || '',
+      transportadora: p.transportadora || '', nota: p.nota || '', resumen: p.resumen || '', creado: p.creado };
+    if (completo) {
+      const u = p.usuario && D.usuarios[p.usuario];
+      v.cliente = u ? { nombre: u.nombre, correo: u.correo } : null;
+      v.origen = p.origen;
+    }
+    return v;
+  }
+
+  function nuevoPedido(codigo, usuarioId, origen, resumen) {
+    const hoy = diaDe(Date.now()); // fecha de Bogotá
+    return (D.pedidos[codigo] = { codigo, usuario: usuarioId || null, estado: 'recibido', origen,
+      historial: [{ estado: 'recibido', fecha: hoy }], resumen: texto(resumen, 300), creado: new Date().toISOString() });
+  }
+  const pedidosDe = (id) => Object.values(D.pedidos).filter((p) => p.usuario === id);
+
+  async function comprobarClaveDe(u, clave) {
+    const ok = await C.verificarClave(typeof clave === 'string' && clave.length <= 128 ? clave : '', u && u.hash, pimienta);
+    if (ok && C.necesitaRehash(u.hash)) { u.hash = await C.hashClave(clave, pimienta); db.guardar(); }
+    return ok;
+  }
+
+  function usarRespaldo(u, codigo) {
+    const c = String(codigo).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-Z2-7]{10}$/.test(c) || !u.totp || !Array.isArray(u.totp.respaldo)) return false;
+    const h = C.sha256(c);
+    const i = u.totp.respaldo.indexOf(h);
+    if (i < 0) return false;
+    u.totp.respaldo.splice(i, 1);
+    return true;
+  }
+
+  // ---------------- Rutas ----------------
+  // [método, ruta, necesita sesión, solo admin, función]
+  const rutas = {};
+  const ruta = (metodo, url, opciones, fn) => { rutas[metodo + ' ' + url] = { ...opciones, fn }; };
+
+  ruta('GET', '/api/estado', {}, () => ({ ok: true, servicio: 'easyprint3d', cuentas: true }));
+
+  ruta('GET', '/api/sesion', {}, ({ ses }) => {
+    if (!ses) return { sesion: false };
+    return { sesion: true, usuario: publico(ses.u), csrf: ses.s.csrf };
+  });
+
+  ruta('POST', '/api/registro', {}, async ({ req, res, cuerpo }) => {
+    if (!lim.permitir('registro:' + req.ip, 5, 60 * MIN)) falla(429, 'Demasiadas cuentas creadas desde tu conexión. Intenta en una hora.');
+    const nombre = nombreValido(cuerpo.nombre);
+    const correo = correoValido(cuerpo.correo);
+    if (!nombre) falla(400, 'Escribe tu nombre (solo letras).', { campo: 'nombre' });
+    if (!correo) falla(400, 'Revisa el correo.', { campo: 'correo' });
+    const p = problemaClave(cuerpo.clave, correo);
+    if (p) falla(400, p, { campo: 'clave' });
+    if (cuerpo.acepta !== true) falla(400, 'Debes aceptar el tratamiento de datos para crear la cuenta.', { campo: 'acepta' });
+    const hash = await C.hashClave(cuerpo.clave, pimienta);
+    if (Object.values(D.usuarios).some((u) => u.correo === correo)) falla(409, 'Ese correo ya tiene una cuenta. Entra o recupera tu contraseña.', { campo: 'correo' });
+    const u = { id: C.ficha(12), nombre, correo, rol: 'cliente', hash, creado: new Date().toISOString(), totp: null };
+    D.usuarios[u.id] = u;
+    db.auditar({ evento: 'registro', usuario: u.id, ip: ipCorta(req.ip) });
+    const s = nuevaSesion(res, req, u);
+    return { ok: true, usuario: publico(u), csrf: s.csrf };
+  });
+
+  ruta('POST', '/api/entrar', {}, async ({ req, res, cuerpo }) => {
+    const correo = correoValido(cuerpo.correo) || '';
+    // Mismo límite exista o no la cuenta: así no se puede averiguar quién está registrado.
+    if (!lim.permitir('entrar-ip:' + req.ip, 20, 15 * MIN)) falla(429, 'Demasiados intentos desde tu conexión. Espera 15 minutos.');
+    if (!lim.permitir('entrar-correo:' + C.sha256(correo), 6, 15 * MIN)) falla(429, 'Demasiados intentos con este correo. Espera 15 minutos.');
+    const u = Object.values(D.usuarios).find((x) => x.correo === correo);
+    const ok = await comprobarClaveDe(u, cuerpo.clave);
+    if (!u || !ok || u.bloqueado) {
+      if (u) { u.fallos = (u.fallos || 0) + 1; db.guardar(); }
+      db.auditar({ evento: 'entrar_fallo', usuario: u ? u.id : null, ip: ipCorta(req.ip) });
+      falla(401, 'Correo o contraseña incorrectos.');
+    }
+    u.fallos = 0;
+    if (u.totp && u.totp.activo) {
+      const paso = C.ficha(32);
+      pasos2fa.set(C.sha256(paso), { usuario: u.id, expira: Date.now() + 5 * MIN, intentos: 0 });
+      return { requiereDosPasos: true, paso };
+    }
+    lim.reiniciar('entrar-correo:' + C.sha256(correo));
+    db.auditar({ evento: 'entrar', usuario: u.id, ip: ipCorta(req.ip) });
+    const s = nuevaSesion(res, req, u);
+    return { ok: true, usuario: publico(u), csrf: s.csrf };
+  });
+
+  ruta('POST', '/api/entrar/dos-pasos', {}, ({ req, res, cuerpo }) => {
+    if (!lim.permitir('2fa-ip:' + req.ip, 15, 15 * MIN)) falla(429, 'Demasiados intentos. Espera 15 minutos.');
+    const clave = C.sha256(texto(cuerpo.paso, 60));
+    const p = pasos2fa.get(clave);
+    if (!p || p.expira < Date.now()) { pasos2fa.delete(clave); falla(401, 'Pasaron más de 5 minutos. Vuelve a escribir tu contraseña.', { reiniciar: true }); }
+    const u = D.usuarios[p.usuario];
+    if (!u || u.bloqueado) falla(401, 'No se pudo iniciar sesión.', { reiniciar: true });
+    const codigo = texto(cuerpo.codigo, 20).replace(/\s/g, '');
+    const usado = C.verificarTotp(u.totp.secreto, codigo, u.totp.ultimoPaso || -1);
+    const conRespaldo = usado < 0 && usarRespaldo(u, codigo);
+    if (usado < 0 && !conRespaldo) {
+      if (++p.intentos >= 5) { pasos2fa.delete(clave); falla(401, 'Demasiados códigos errados. Vuelve a empezar.', { reiniciar: true }); }
+      db.auditar({ evento: 'dos_pasos_fallo', usuario: u.id, ip: ipCorta(req.ip) });
+      falla(401, 'Código incorrecto. Revisa la hora de tu celular.');
+    }
+    if (usado >= 0) u.totp.ultimoPaso = usado;
+    pasos2fa.delete(clave);
+    db.auditar({ evento: conRespaldo ? 'entrar_con_respaldo' : 'entrar', usuario: u.id, ip: ipCorta(req.ip) });
+    const s = nuevaSesion(res, req, u);
+    return { ok: true, usuario: publico(u), csrf: s.csrf, respaldoRestante: conRespaldo ? u.totp.respaldo.length : undefined };
+  });
+
+  ruta('POST', '/api/salir', { sesion: true }, ({ ses, res }) => {
+    delete D.sesiones[ses.hash];
+    db.guardar();
+    borrarCookie(res);
+    return { ok: true };
+  });
+
+  ruta('POST', '/api/perfil', { sesion: true }, ({ ses, cuerpo }) => {
+    const u = ses.u;
+    const nombre = nombreValido(cuerpo.nombre);
+    if (!nombre) falla(400, 'Escribe tu nombre (solo letras).', { campo: 'nombre' });
+    const tel = texto(cuerpo.telefono, 20).replace(/[^\d+ ]/g, '');
+    const ciudad = texto(cuerpo.ciudad, 60), dir = texto(cuerpo.direccion, 120);
+    if (!sinControl(ciudad) || !sinControl(dir)) falla(400, 'Hay caracteres no permitidos.');
+    Object.assign(u, { nombre, telefono: tel, ciudad, direccion: dir });
+    db.guardar();
+    return { ok: true, usuario: publico(u) };
+  });
+
+  ruta('POST', '/api/clave', { sesion: true }, async ({ req, ses, cuerpo }) => {
+    if (!lim.permitir('clave:' + ses.u.id, 5, 15 * MIN)) falla(429, 'Demasiados intentos. Espera 15 minutos.');
+    if (!(await comprobarClaveDe(ses.u, cuerpo.actual))) falla(401, 'La contraseña actual no es correcta.', { campo: 'actual' });
+    const p = problemaClave(cuerpo.nueva, ses.u.correo);
+    if (p) falla(400, p, { campo: 'nueva' });
+    ses.u.hash = await C.hashClave(cuerpo.nueva, pimienta);
+    cerrarSesionesDe(ses.u.id, ses.hash); // si alguien más tenía tu sesión, queda afuera
+    db.guardar();
+    db.auditar({ evento: 'clave_cambiada', usuario: ses.u.id, ip: ipCorta(req.ip) });
+    return { ok: true };
+  });
+
+  ruta('POST', '/api/dos-pasos/iniciar', { sesion: true }, ({ ses }) => {
+    const u = ses.u;
+    if (u.totp && u.totp.activo) falla(409, 'La verificación en dos pasos ya está activa.');
+    const secreto = C.nuevoSecretoTotp();
+    u.totp = { secreto, activo: false };
+    db.guardar();
+    const etiqueta = encodeURIComponent('EasyPrint 3D:' + u.correo);
+    return { secreto, uri: `otpauth://totp/${etiqueta}?secret=${secreto}&issuer=EasyPrint%203D&algorithm=SHA1&digits=6&period=30` };
+  });
+
+  ruta('POST', '/api/dos-pasos/activar', { sesion: true }, ({ req, ses, cuerpo }) => {
+    const u = ses.u;
+    if (!u.totp || u.totp.activo) falla(409, 'Primero genera la clave de verificación.');
+    if (!lim.permitir('2fa-activar:' + u.id, 10, 15 * MIN)) falla(429, 'Demasiados intentos. Espera 15 minutos.');
+    const usado = C.verificarTotp(u.totp.secreto, texto(cuerpo.codigo, 10).replace(/\s/g, ''));
+    if (usado < 0) falla(400, 'El código no coincide. Revisa que la hora de tu celular sea automática.', { campo: 'codigo' });
+    const respaldo = Array.from({ length: 8 }, () => C.base32(crypto.randomBytes(7)).slice(0, 10));
+    u.totp = { secreto: u.totp.secreto, activo: true, ultimoPaso: usado, respaldo: respaldo.map(C.sha256) };
+    cerrarSesionesDe(u.id, ses.hash);
+    db.guardar();
+    db.auditar({ evento: 'dos_pasos_activado', usuario: u.id, ip: ipCorta(req.ip) });
+    return { ok: true, respaldo: respaldo.map((c) => c.slice(0, 5) + '-' + c.slice(5)) };
+  });
+
+  ruta('POST', '/api/dos-pasos/desactivar', { sesion: true }, async ({ req, ses, cuerpo }) => {
+    if (!lim.permitir('clave:' + ses.u.id, 5, 15 * MIN)) falla(429, 'Demasiados intentos. Espera 15 minutos.');
+    if (!(await comprobarClaveDe(ses.u, cuerpo.clave))) falla(401, 'La contraseña no es correcta.', { campo: 'clave' });
+    ses.u.totp = null;
+    db.guardar();
+    db.auditar({ evento: 'dos_pasos_desactivado', usuario: ses.u.id, ip: ipCorta(req.ip) });
+    return { ok: true };
+  });
+
+  ruta('GET', '/api/sesiones', { sesion: true }, ({ ses }) => ({
+    sesiones: Object.entries(D.sesiones).filter(([, s]) => s.usuario === ses.u.id)
+      .map(([h, s]) => ({ id: h.slice(0, 10), creada: s.creada, vista: s.vista, ip: s.ip, agente: s.agente, actual: h === ses.hash }))
+      .sort((a, b) => b.vista - a.vista)
+  }));
+
+  ruta('POST', '/api/sesiones/cerrar-otras', { sesion: true }, ({ ses }) => {
+    cerrarSesionesDe(ses.u.id, ses.hash);
+    db.guardar();
+    return { ok: true };
+  });
+
+  ruta('POST', '/api/cuenta/borrar', { sesion: true }, async ({ req, res, ses, cuerpo }) => {
+    if (!lim.permitir('clave:' + ses.u.id, 5, 15 * MIN)) falla(429, 'Demasiados intentos. Espera 15 minutos.');
+    if (!(await comprobarClaveDe(ses.u, cuerpo.clave))) falla(401, 'La contraseña no es correcta.', { campo: 'clave' });
+    if (ses.u.rol === 'admin') falla(403, 'La cuenta de administrador no se borra desde la página.');
+    for (const p of pedidosDe(ses.u.id)) p.usuario = null; // el pedido se conserva para la contabilidad, sin datos tuyos
+    cerrarSesionesDe(ses.u.id);
+    delete D.usuarios[ses.u.id];
+    db.guardar();
+    db.auditar({ evento: 'cuenta_borrada', usuario: ses.u.id, ip: ipCorta(req.ip) });
+    borrarCookie(res);
+    return { ok: true };
+  });
+
+  // ---------- Pedidos del cliente ----------
+  ruta('GET', '/api/mis-pedidos', { sesion: true }, ({ ses }) => ({
+    pedidos: pedidosDe(ses.u.id).sort((a, b) => String(b.creado).localeCompare(a.creado)).map((p) => vistaPedido(p))
+  }));
+
+  ruta('POST', '/api/pedidos/vincular', { sesion: true }, ({ req, ses, cuerpo }) => {
+    if (!lim.permitir('vincular:' + ses.u.id, 20, 60 * MIN)) falla(429, 'Demasiados intentos. Espera una hora.');
+    const codigo = Codigo.normalizar(cuerpo.codigo);
+    if (!codigo) falla(400, 'El código debe verse así: EP-XXXXX-XXXXX.', { campo: 'codigo' });
+    const p = D.pedidos[codigo];
+    if (p && p.usuario && p.usuario !== ses.u.id) falla(404, 'No pudimos agregar ese código. Escríbenos si es tuyo.', { campo: 'codigo' });
+    if (!p && pedidosDe(ses.u.id).length >= MAX_PEDIDOS_CLIENTE) falla(400, 'Llegaste al máximo de pedidos guardados.');
+    const pedido = p || nuevoPedido(codigo, ses.u.id, cuerpo.desdeCotizador ? 'cotizador' : 'cliente', cuerpo.resumen);
+    pedido.usuario = ses.u.id;
+    db.guardar();
+    db.auditar({ evento: 'pedido_vinculado', usuario: ses.u.id, pedido: codigo, ip: ipCorta(req.ip) });
+    return { ok: true, pedido: vistaPedido(pedido) };
+  });
+
+  // Consulta pública con el código (en vivo). Va por POST para que el código no quede en los registros
+  ruta('POST', '/api/pedido', { sinFicha: true }, ({ req, cuerpo }) => {
+    if (!lim.permitir('consulta:' + req.ip, 30, 10 * MIN)) falla(429, 'Demasiadas consultas. Espera unos minutos.');
+    const codigo = Codigo.normalizar(cuerpo.codigo);
+    const p = codigo && D.pedidos[codigo];
+    if (!p) falla(404, 'No encontramos ese código.');
+    const v = vistaPedido(p);
+    delete v.resumen;
+    return { pedido: v };
+  });
+
+  // Estadísticas propias (sinFicha: no cambia nada de la cuenta, así que no necesita la ficha anti-CSRF)
+  ruta('POST', '/api/visita', { sinFicha: true }, ({ req, ses, cuerpo }) => {
+    if (ses && ses.u.rol === 'admin') return { ok: true }; // tus propias visitas no cuentan
+    if (!lim.permitir('visita:' + req.ip, 60, 10 * MIN)) return { ok: true };
+    stats.registrar({ pagina: cuerpo.pagina, evento: cuerpo.evento, referente: texto(cuerpo.referente, 300), ip: req.ip,
+      ua: req.headers['user-agent'], pais: req.headers['cf-ipcountry'], ciudad: req.headers['cf-ipcity'], host: req.headers.host });
+    return { ok: true };
+  });
+
+  // ---------- Administración (rol admin + verificación en dos pasos obligatoria) ----------
+  ruta('GET', '/api/admin/resumen', { admin: true }, () => {
+    const pedidos = Object.values(D.pedidos);
+    const porEstado = Object.fromEntries(ESTADOS.map((e) => [e, pedidos.filter((p) => p.estado === e).length]));
+    return { usuarios: Object.values(D.usuarios).filter((u) => u.rol !== 'admin').length, pedidos: pedidos.length, porEstado,
+      sesiones: Object.keys(D.sesiones).length, auditoria: db.verificarAuditoria() };
+  });
+
+  ruta('GET', '/api/admin/pedidos', { admin: true }, () => ({
+    pedidos: Object.values(D.pedidos).sort((a, b) => String(b.creado).localeCompare(a.creado)).map((p) => vistaPedido(p, true)),
+    estados: ESTADOS
+  }));
+
+  ruta('POST', '/api/admin/pedido', { admin: true }, ({ req, ses, cuerpo }) => {
+    const codigo = Codigo.normalizar(cuerpo.codigo);
+    if (!codigo) falla(400, 'Código inválido.', { campo: 'codigo' });
+    let p = D.pedidos[codigo];
+    if (!p) p = nuevoPedido(codigo, null, 'admin', cuerpo.resumen);
+    if (cuerpo.estado !== undefined) {
+      if (!ESTADOS.includes(cuerpo.estado)) falla(400, 'Estado inválido.', { campo: 'estado' });
+      if (cuerpo.estado !== p.estado) {
+        p.estado = cuerpo.estado;
+        p.historial.push({ estado: cuerpo.estado, fecha: diaDe(Date.now()) });
+      }
+    }
+    for (const [campo, max] of [['guia', 40], ['transportadora', 40], ['nota', 300], ['resumen', 300]]) {
+      if (cuerpo[campo] !== undefined) {
+        const v = texto(cuerpo[campo], max);
+        if (!sinControl(v)) falla(400, 'Hay caracteres no permitidos en ' + campo + '.', { campo });
+        p[campo] = v;
+      }
+    }
+    if (cuerpo.correoCliente) {
+      const c = correoValido(cuerpo.correoCliente);
+      const u = c && Object.values(D.usuarios).find((x) => x.correo === c);
+      if (!u) falla(400, 'No hay ninguna cuenta con ese correo.', { campo: 'correoCliente' });
+      p.usuario = u.id;
+    }
+    db.guardar();
+    db.auditar({ evento: 'admin_pedido', usuario: ses.u.id, pedido: codigo, estado: p.estado, ip: ipCorta(req.ip) });
+    return { ok: true, pedido: vistaPedido(p, true) };
+  });
+
+  ruta('GET', '/api/admin/usuarios', { admin: true }, () => ({
+    usuarios: Object.values(D.usuarios).map((u) => ({ id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol,
+      creado: u.creado, ultimoAcceso: u.ultimoAcceso || null, dosPasos: !!(u.totp && u.totp.activo),
+      bloqueado: !!u.bloqueado, fallos: u.fallos || 0, pedidos: pedidosDe(u.id).length }))
+      .sort((a, b) => String(b.creado).localeCompare(a.creado))
+  }));
+
+  ruta('POST', '/api/admin/usuario/bloquear', { admin: true }, ({ req, ses, cuerpo }) => {
+    const u = D.usuarios[texto(cuerpo.id, 40)];
+    if (!u) falla(404, 'No existe ese usuario.');
+    if (u.id === ses.u.id) falla(400, 'No te puedes bloquear a ti mismo.');
+    u.bloqueado = cuerpo.bloqueado === true;
+    if (u.bloqueado) cerrarSesionesDe(u.id);
+    db.guardar();
+    db.auditar({ evento: u.bloqueado ? 'admin_bloqueo' : 'admin_desbloqueo', usuario: ses.u.id, objetivo: u.id, ip: ipCorta(req.ip) });
+    return { ok: true };
+  });
+
+  ruta('POST', '/api/admin/usuario/restablecer', { admin: true }, ({ req, ses, cuerpo }) => {
+    const u = D.usuarios[texto(cuerpo.id, 40)];
+    if (!u) falla(404, 'No existe ese usuario.');
+    if (u.rol === 'admin') falla(400, 'La clave de un administrador se cambia desde la Raspberry.');
+    for (const [h, r] of Object.entries(D.restablecer)) if (r.usuario === u.id) delete D.restablecer[h];
+    const codigo = C.base32(crypto.randomBytes(8)).slice(0, 12);
+    D.restablecer[C.sha256(codigo)] = { usuario: u.id, expira: Date.now() + 30 * MIN };
+    db.guardar();
+    db.auditar({ evento: 'admin_restablecer', usuario: ses.u.id, objetivo: u.id, ip: ipCorta(req.ip) });
+    return { ok: true, codigo: codigo.match(/.{4}/g).join('-'), minutos: 30 };
+  });
+
+  ruta('GET', '/api/admin/estadisticas', { admin: true }, ({ url }) => {
+    const r = stats.resumen(Number(url.searchParams.get('dias')));
+    const desde = r.serie[0].dia;
+    r.cuentasNuevas = Object.values(D.usuarios).filter((u) => u.rol !== 'admin' && diaDe(Date.parse(u.creado)) >= desde).length;
+    return r;
+  });
+
+  ruta('GET', '/api/admin/auditoria', { admin: true }, () => {
+    const nombres = Object.fromEntries(Object.values(D.usuarios).map((u) => [u.id, u.correo]));
+    return { integridad: db.verificarAuditoria(),
+      eventos: db.ultimosEventos(200).map((e) => ({ ...e, quien: nombres[e.usuario] || (e.usuario ? 'cuenta borrada' : '—') })) };
+  });
+
+  // Restablecer la contraseña con el código que te dio EasyPrint (por WhatsApp o Instagram)
+  ruta('POST', '/api/restablecer', {}, async ({ req, cuerpo }) => {
+    if (!lim.permitir('restablecer:' + req.ip, 8, 30 * MIN)) falla(429, 'Demasiados intentos. Espera 30 minutos.');
+    const correo = correoValido(cuerpo.correo);
+    const codigo = texto(cuerpo.codigo, 20).toUpperCase().replace(/[^A-Z2-7]/g, '');
+    const r = D.restablecer[C.sha256(codigo)];
+    const u = r && r.expira > Date.now() && D.usuarios[r.usuario];
+    if (!u || u.correo !== correo) falla(400, 'El código o el correo no coinciden, o el código venció.');
+    const p = problemaClave(cuerpo.nueva, correo);
+    if (p) falla(400, p, { campo: 'nueva' });
+    u.hash = await C.hashClave(cuerpo.nueva, pimienta);
+    u.fallos = 0;
+    delete D.restablecer[C.sha256(codigo)];
+    cerrarSesionesDe(u.id);
+    db.guardar();
+    db.auditar({ evento: 'clave_restablecida', usuario: u.id, ip: ipCorta(req.ip) });
+    return { ok: true };
+  });
+
+  // ---------------- Atención de cada petición ----------------
+  function enviar(res, codigo, obj) {
+    const cuerpo = JSON.stringify(obj);
+    res.writeHead(codigo, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Length': Buffer.byteLength(cuerpo)
+    });
+    res.end(cuerpo);
+  }
+
+  function leerCuerpo(req) {
+    return new Promise((ok, mal) => {
+      let tam = 0, grande = false; const partes = [];
+      req.on('data', (c) => {
+        tam += c.length;
+        if (tam > MAX_CUERPO) { if (!grande) { grande = true; mal(new ErrorApi(413, 'Petición demasiado grande.')); } }
+        else partes.push(c);
+      });
+      req.on('end', () => {
+        if (grande) return;
+        try {
+          const v = JSON.parse(Buffer.concat(partes).toString('utf8') || '{}',
+            (k, val) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : val));
+          if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error();
+          ok(v);
+        } catch { mal(new ErrorApi(400, 'Datos mal formados.')); }
+      });
+      req.on('error', () => mal(new ErrorApi(400, 'Conexión interrumpida.')));
+    });
+  }
+
+  // Bloquea peticiones que vengan de otras páginas (CSRF): el navegador no deja que otro sitio
+  // envíe JSON con cabeceras propias sin pedir permiso, y este servidor nunca da ese permiso.
+  function origenConfiable(req) {
+    if (req.headers['x-ep3d'] !== '1') return false;
+    if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return false;
+    const sitio = req.headers['sec-fetch-site'];
+    if (sitio && sitio !== 'same-origin') return false;
+    const origen = req.headers.origin;
+    if (origen) {
+      let o; try { o = new URL(origen); } catch { return false; }
+      if (o.host !== req.headers.host) return false;
+    }
+    return true;
+  }
+
+  const servidor = http.createServer(async (req, res) => {
+    // La IP real la pone nginx (que la recibe de Cloudflare). Solo se acepta si la conexión viene de la propia Pi.
+    const local = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress);
+    req.ip = local && req.headers['x-real-ip'] ? String(req.headers['x-real-ip']).slice(0, 45) : req.socket.remoteAddress;
+    let url;
+    try { url = new URL(req.url, 'http://local'); } catch { return enviar(res, 400, { error: 'Ruta inválida.' }); }
+    const r = rutas[req.method + ' ' + url.pathname];
+    try {
+      if (!r) falla(req.method === 'GET' || req.method === 'POST' ? 404 : 405, 'No existe.');
+      if (!lim.permitir('api:' + req.ip, 120, MIN)) falla(429, 'Vas muy rápido. Espera un minuto.');
+      let cuerpo = {};
+      if (req.method === 'POST') {
+        if (!origenConfiable(req)) falla(403, 'Petición rechazada por seguridad.');
+        cuerpo = await leerCuerpo(req);
+      }
+      const ses = sesionDe(req);
+      if ((r.sesion || r.admin) && !ses) falla(401, 'Tu sesión terminó. Vuelve a entrar.', { sinSesion: true });
+      if (ses && !r.sinFicha && req.method === 'POST' && !C.iguales(req.headers['x-ep3d-csrf'] || '', ses.s.csrf)) {
+        falla(403, 'Petición rechazada por seguridad. Recarga la página.');
+      }
+      if (r.admin) {
+        if (ses.u.rol !== 'admin') falla(403, 'No tienes permiso.');
+        if (!(ses.u.totp && ses.u.totp.activo)) falla(403, 'Activa la verificación en dos pasos para usar el panel.', { necesitaDosPasos: true });
+      }
+      const resultado = await r.fn({ req, res, url, cuerpo, ses });
+      enviar(res, 200, resultado);
+    } catch (e) {
+      if (e instanceof ErrorApi) {
+        if (e.codigo === 413) res.setHeader('Connection', 'close');
+        return enviar(res, e.codigo, { error: e.message, ...(e.extra || {}) });
+      }
+      console.error(e);
+      enviar(res, 500, { error: 'Error interno. Intenta de nuevo.' });
+    }
+  });
+  servidor.headersTimeout = 10000;
+  servidor.requestTimeout = 15000;
+  servidor.keepAliveTimeout = 5000;
+  servidor.db = db;
+  servidor.stats = stats;
+  return servidor;
+}
+
+module.exports = { crearServidor, problemaClave, correoValido, nombreValido };
+
+if (require.main === module) {
+  const puerto = Number(process.env.EP3D_PUERTO) || 8090;
+  const s = crearServidor();
+  s.listen(puerto, '127.0.0.1', () => console.log(`EasyPrint 3D cuentas escuchando en 127.0.0.1:${puerto}`));
+  const cerrar = () => { try { s.db.guardar(); s.stats.guardar(); } finally { process.exit(0); } };
+  process.on('SIGTERM', cerrar);
+  process.on('SIGINT', cerrar);
+}

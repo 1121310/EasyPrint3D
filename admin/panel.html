@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Panel | EasyPrint 3D</title>
+  <meta name="theme-color" content="#14181D">
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+  <link rel="preload" href="../assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <link rel="stylesheet" href="../assets/css/cuenta.css">
+  <script src="../assets/js/mantenimiento.js"></script>
+  <script src="../assets/js/seguridad.js"></script>
+  <script src="../assets/js/config.js" defer></script>
+  <script src="../assets/js/main.js" defer></script>
+  <script src="../assets/js/pedido-codigo.js" defer></script>
+  <script src="../assets/js/api.js" defer></script>
+  <script src="../assets/js/admin-graficas.js" defer></script>
+  <script src="../assets/js/admin-panel.js" defer></script>
+</head>
+<body class="pagina-panel">
+  <a class="salto" href="#contenido">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="../index.html" aria-label="EasyPrint 3D, inicio">
+        <img src="../assets/img/logo.png" alt="" width="30" height="36">
+        <span>EasyPrint 3D · Panel</span>
+      </a>
+      <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+      <ul class="menu" id="menu">
+        <li><a href="../mi-cuenta.html">Mi cuenta</a></li>
+        <li><a href="pedidos.html">Generar pedidos.json</a></li>
+        <li><button class="boton boton--peq" type="button" id="salir">Cerrar sesión</button></li>
+      </ul>
+    </div>
+  </header>
+
+  <main id="contenido" class="panel" aria-busy="true">
+    <div class="contenedor">
+      <p class="aviso-cuenta" id="aviso" role="status" hidden></p>
+
+      <section class="indicadores" aria-label="Resumen" id="indicadores">
+        <div class="indicador"><span>Pedidos</span><strong id="ind-pedidos">–</strong></div>
+        <div class="indicador"><span>Por revisar</span><strong id="ind-recibidos">–</strong></div>
+        <div class="indicador"><span>Imprimiendo</span><strong id="ind-impresion">–</strong></div>
+        <div class="indicador"><span>En camino</span><strong id="ind-enviados">–</strong></div>
+        <div class="indicador"><span>Clientes</span><strong id="ind-usuarios">–</strong></div>
+        <div class="indicador" id="ind-integridad-caja"><span>Registro de auditoría</span><strong id="ind-integridad">–</strong></div>
+      </section>
+
+      <div class="pestanas pestanas--panel" role="tablist" aria-label="Secciones del panel" id="pestanas">
+        <button type="button" role="tab" id="tab-pedidos" aria-controls="vista-pedidos" aria-selected="true">Pedidos</button>
+        <button type="button" role="tab" id="tab-estadisticas" aria-controls="vista-estadisticas" aria-selected="false" tabindex="-1">Estadísticas</button>
+        <button type="button" role="tab" id="tab-clientes" aria-controls="vista-clientes" aria-selected="false" tabindex="-1">Clientes</button>
+        <button type="button" role="tab" id="tab-auditoria" aria-controls="vista-auditoria" aria-selected="false" tabindex="-1">Auditoría</button>
+      </div>
+
+      <!-- Pedidos -->
+      <section class="vista-panel" id="vista-pedidos" role="tabpanel" aria-labelledby="tab-pedidos">
+        <div class="panel-pedidos">
+          <div>
+            <div class="filtros">
+              <div class="campo"><label for="filtro-texto">Buscar</label><input type="text" id="filtro-texto" maxlength="60" placeholder="Código, cliente o guía" autocomplete="off"></div>
+              <div class="campo"><label for="filtro-estado">Estado</label><select id="filtro-estado"><option value="">Todos</option></select></div>
+            </div>
+            <div class="tabla-scroll">
+              <table class="tabla tabla--panel">
+                <caption class="solo-lectores">Pedidos</caption>
+                <thead><tr><th scope="col">Código</th><th scope="col">Cliente</th><th scope="col">Estado</th><th scope="col">Desde</th><th scope="col">Guía</th></tr></thead>
+                <tbody id="tabla-pedidos"></tbody>
+              </table>
+            </div>
+            <p class="vacio-texto" id="pedidos-vacio" hidden>No hay pedidos con ese filtro.</p>
+          </div>
+
+          <form class="editor" id="form-pedido" novalidate aria-labelledby="editor-titulo">
+            <div class="seccion-cuenta__cabeza">
+              <h2 id="editor-titulo">Nuevo pedido</h2>
+              <button class="enlace-boton" type="button" id="pedido-nuevo">Generar código</button>
+            </div>
+            <div class="campo"><label for="pedido-codigo">Código</label><input type="text" id="pedido-codigo" maxlength="20" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="EP-XXXXX-XXXXX"></div>
+            <div class="campo"><label for="pedido-estado">Estado</label><select id="pedido-estado"></select></div>
+            <div class="campos">
+              <div class="campo"><label for="pedido-transportadora">Transportadora</label><input type="text" id="pedido-transportadora" maxlength="40" list="transportadoras" autocomplete="off"></div>
+              <div class="campo"><label for="pedido-guia">Guía</label><input type="text" id="pedido-guia" maxlength="40" autocomplete="off"></div>
+            </div>
+            <datalist id="transportadoras"><option value="Servientrega"></option><option value="Interrapidísimo"></option><option value="Coordinadora"></option><option value="Envía"></option><option value="Deprisa"></option><option value="TCC"></option><option value="Mensajero propio"></option></datalist>
+            <div class="campo"><label for="pedido-correo">Correo del cliente <span class="opcional">(para asignarlo a su cuenta)</span></label><input type="email" id="pedido-correo" maxlength="254" autocomplete="off"></div>
+            <div class="campo"><label for="pedido-resumen">Resumen <span class="opcional">(lo ve el cliente)</span></label><textarea id="pedido-resumen" maxlength="300" rows="2"></textarea></div>
+            <div class="campo"><label for="pedido-nota">Nota para el cliente</label><textarea id="pedido-nota" maxlength="300" rows="2"></textarea></div>
+            <p class="mensaje" id="pedido-mensaje" role="alert"></p>
+            <button class="boton boton--ancho" type="submit">Guardar pedido</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Estadísticas -->
+      <section class="vista-panel" id="vista-estadisticas" role="tabpanel" aria-labelledby="tab-estadisticas" hidden>
+        <div class="filtros filtros--periodo">
+          <div class="campo"><label for="periodo">Periodo</label>
+            <select id="periodo"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option><option value="365">Último año</option></select>
+          </div>
+          <p class="seccion-cuenta__texto" id="est-nota"></p>
+        </div>
+        <div class="indicadores">
+          <div class="indicador"><span>Visitantes</span><strong id="est-visitantes">–</strong><small id="est-cambio"></small></div>
+          <div class="indicador"><span>Páginas vistas</span><strong id="est-vistas">–</strong></div>
+          <div class="indicador"><span>Cotizaciones enviadas</span><strong id="est-envios">–</strong></div>
+          <div class="indicador"><span>Visitantes que cotizan</span><strong id="est-conversion">–</strong></div>
+          <div class="indicador"><span>Cuentas nuevas</span><strong id="est-cuentas">–</strong></div>
+          <div class="indicador"><span>Usaron el mapa de envío</span><strong id="est-rutas">–</strong></div>
+        </div>
+        <article class="grafica grafica--ancha"><h2>Visitantes por día</h2><div id="graf-dias"></div></article>
+        <div class="graficas">
+          <article class="grafica"><h2>De la visita a la cotización</h2><div id="graf-embudo"></div></article>
+          <article class="grafica"><h2>De dónde llegan</h2><div id="graf-fuentes"></div></article>
+          <article class="grafica"><h2>Páginas más vistas</h2><div id="graf-paginas"></div></article>
+          <article class="grafica"><h2>Dispositivo</h2><div id="graf-dispositivos"></div></article>
+          <article class="grafica"><h2>País</h2><div id="graf-paises"></div></article>
+          <article class="grafica"><h2>Ciudad</h2><div id="graf-ciudades"></div></article>
+        </div>
+        <article class="grafica grafica--ancha"><h2>A qué hora miran la página <span class="opcional">(hora de Bogotá, páginas vistas)</span></h2><div id="graf-horas"></div></article>
+        <details class="tabla-datos"><summary>Ver los datos por día en tabla</summary>
+          <div class="tabla-scroll"><table class="tabla"><thead><tr><th scope="col">Día</th><th scope="col">Visitantes</th><th scope="col">Páginas vistas</th></tr></thead><tbody id="tabla-dias"></tbody></table></div>
+        </details>
+      </section>
+
+      <!-- Clientes -->
+      <section class="vista-panel" id="vista-clientes" role="tabpanel" aria-labelledby="tab-clientes" hidden>
+        <div class="codigo-restablecer" id="caja-restablecer" role="status" hidden>
+          <p>Código para <strong id="restablecer-para"></strong> (sirve una vez, por 30 minutos). Envíaselo por un canal privado:</p>
+          <p class="clave-secreta" id="restablecer-codigo"></p>
+          <button class="boton boton--borde boton--peq" type="button" id="restablecer-copiar">Copiar código</button>
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla tabla--panel">
+            <caption class="solo-lectores">Clientes</caption>
+            <thead><tr><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Pedidos</th><th scope="col">Dos pasos</th><th scope="col">Último acceso</th><th scope="col">Acciones</th></tr></thead>
+            <tbody id="tabla-clientes"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Auditoría -->
+      <section class="vista-panel" id="vista-auditoria" role="tabpanel" aria-labelledby="tab-auditoria" hidden>
+        <p class="seccion-cuenta__texto" id="auditoria-integridad"></p>
+        <ol class="auditoria" id="lista-auditoria"></ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

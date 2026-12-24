@@ -208,6 +208,7 @@
         recalcular();
         return;
       }
+      if (window.EPVisita) window.EPVisita.evento('archivo');
       if (/\.stl$/i.test(archivo.name) && STL) {
         try {
           var a = STL.analizarSTL(buf, true);
@@ -329,7 +330,27 @@
     S.registrarEnvio(window.localStorage, Date.now());
     $('enviar').disabled = true;
     $('enviar').textContent = 'Enviando…';
+    if (window.EPVisita) window.EPVisita.evento('envio');
+    // Con la sesión abierta, el pedido queda guardado en "Mi cuenta"
+    if (conSesion) {
+      window.EP3DApi.post('pedidos/vincular', { codigo: codigo, desdeCotizador: true,
+        resumen: 'Estimado ' + $('total').textContent }, { keepalive: true }).catch(function () { /* se puede agregar a mano con el código */ });
+    }
   });
+
+  // Con la sesión abierta, los datos de envío llegan escritos
+  var conSesion = false;
+  if (window.EP3DApi && !/\.github\.io$/i.test(location.hostname)) {
+    window.EP3DApi.sesion().then(function (r) {
+      if (!r.sesion) return;
+      conSesion = true;
+      var u = r.usuario;
+      [['nombre', u.nombre], ['email', u.correo], ['telefono', u.telefono], ['ciudad', u.ciudad], ['direccion', u.direccion]].forEach(function (d) {
+        if (!$(d[0]).value && d[1]) $(d[0]).value = d[1];
+      });
+      $('aviso-cuenta').hidden = false;
+    }).catch(function () { /* sin cuentas en esta dirección */ });
+  }
 
   // Si la persona vuelve con el botón Atrás, el botón debe funcionar de nuevo
   window.addEventListener('pageshow', function () { $('enviar').disabled = false; $('enviar').textContent = 'Enviar cotización'; });
