@@ -82,3 +82,5 @@ La frase de recuperación que escribes al preparar el primer disco es lo único 
 ## Equipo de trabajo
 
 La persona crea su cuenta en la página, tú la sumas en el panel (Equipo) con los permisos que quieras, y ella activa la verificación en dos pasos. Los mensajes internos se guardan cifrados en `mensajes.ep3d`; el dueño puede leer todas las conversaciones.
+
+Fotos y archivos del chat: hasta 500 MB cada uno, cifrados por partes en `archivos/`. Siempre se reservan 3 GB libres. El dueño puede eliminarlos para liberar espacio y se copian solos a los discos USB.

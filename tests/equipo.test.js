@@ -79,12 +79,60 @@ test('mensajes: canal de todos y conversación privada con el dueño', async () 
   await ana.pedir('POST', '/api/equipo/leido', { con: 'todos', n: 1 }); assert.equal((await ana.pedir('GET', '/api/equipo/buzon')).j.conversaciones[0].nuevos, 0);
   assert.equal((await M(jefe, 'todos', '  \n ')).status, 400);
 });
+const bin = async (n, u, b, tipo = 'application/octet-stream') => { const r = await fetch(base + u, { method: 'POST', body: b, headers: { cookie: n.cookie, 'content-type': tipo, 'x-ep3d': '1', 'x-ep3d-csrf': n.csrf } }); return { status: r.status, j: await r.json() }; };
+const bajar = (n, id, mas = '') => fetch(base + '/api/equipo/archivo?id=' + id + mas, { headers: { cookie: n.cookie } });
+async function mandar(n, con, nombre, b) {
+  const r = await n.pedir('POST', '/api/equipo/archivo/iniciar', { con, nombre, tam: b.length, texto: 'mira' }); assert.equal(r.status, 200, r.j.error); let f;
+  for (let i = 0; i * r.j.parte < b.length; i++) { f = await bin(n, `/api/equipo/archivo/parte?id=${r.j.id}&n=${i}`, b.subarray(i * r.j.parte, (i + 1) * r.j.parte)); assert.equal(f.status, 200, f.j.error); }
+  assert.ok(f.j.listo); return r.j.id;
+}
+const crypto = require('node:crypto'), P = 4 * 1048576;
+test('archivos: van por partes, cifrados, y solo los abre quien está en la conversación', async () => {
+  const foto = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]), Buffer.from('SECRETO-VISIBLE'.repeat(50)), crypto.randomBytes(P * 2)]);
+  const id = await mandar(beto, 'dueno', '../../mal\u202egnp.<b>.png', foto);
+  let r = await bajar(jefe, id, '&ver=1'); assert.equal(r.headers.get('content-type'), 'image/png'); assert.match(r.headers.get('content-security-policy'), /sandbox/);
+  assert.ok(Buffer.from(await r.arrayBuffer()).equals(foto)); assert.equal((await bajar(beto, id)).status, 200);
+  assert.equal((await bajar(ana, id)).status, 404, 'otro trabajador no'); assert.equal((await bajar(navegador(), id)).status, 401);
+  const m = (await jefe.pedir('GET', '/api/equipo/mensajes?con=' + Object.values(srv.db.datos.usuarios).find((u) => u.correo === 'beto@correo.co').id)).j.mensajes.at(-1);
+  assert.equal(m.texto, 'mira'); assert.equal(m.archivo.nombre, '_.._malgnp._b_.png'); assert.equal(m.archivo.tam, foto.length);
+  const f = path.join(dir, 'archivos', id + '.ep3d'), crudo = fs.readFileSync(f); assert.ok(!crudo.includes('SECRETO')); assert.equal(fs.statSync(f).mode & 0o777, 0o600);
+  // Partes cambiadas de lugar: no se entrega nada
+  const g = P + 33, c = Buffer.concat([crudo.subarray(g, 2 * g), crudo.subarray(0, g), crudo.subarray(2 * g)]); fs.writeFileSync(f, c); assert.equal((await bajar(jefe, id)).status, 500); fs.writeFileSync(f, crudo);
+});
+test('archivos: rechaza programas, tamaños falsos y subidas ajenas; un html nunca se abre como página', async () => {
+  const ini = (n, o) => n.pedir('POST', '/api/equipo/archivo/iniciar', { con: 'todos', nombre: 'a.stl', tam: 10, ...o });
+  for (const [o, e] of [[{ nombre: 'virus.EXE' }, 400], [{ nombre: 'x.html' }, 400], [{ nombre: '..' }, 400], [{ tam: 0 }, 400], [{ tam: 1.5 }, 400], [{ tam: 501 * 1048576 }, 413]]) assert.equal((await ini(ana, o)).status, e, JSON.stringify(o));
+  const id = (await ini(ana)).j.id, u = `/api/equipo/archivo/parte?id=${id}&n=`;
+  assert.equal((await bin(jefe, u + 0, Buffer.alloc(10))).status, 404); assert.equal((await bin(ana, u + 1, Buffer.alloc(10))).status, 409); assert.equal((await bin(ana, u + 0, Buffer.alloc(11))).status, 400);
+  assert.equal((await bin(ana, u + 0, Buffer.alloc(10), 'text/plain')).status, 403);
+  assert.equal((await ana.pedir('POST', '/api/equipo/archivo/cancelar', { id })).status, 200); assert.ok(!fs.readdirSync(path.join(dir, 'archivos')).some((n) => n.endsWith('.parcial')));
+  const p = await mandar(ana, 'todos', 'foto.png', Buffer.from('<script>alert(1)</script>')), r = await bajar(jefe, p, '&ver=1');
+  assert.equal(r.headers.get('content-type'), 'application/octet-stream'); assert.match(r.headers.get('content-disposition'), /^attachment/);
+});
+test('equipo: foto de perfil pequeña, solo JPEG y solo visible para el equipo', async () => {
+  const F = (n, foto) => n.pedir('POST', '/api/equipo/foto', { foto }), jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(900)]).toString('base64');
+  assert.equal((await F(ana, jpg)).status, 200); assert.equal((await F(ana, Buffer.from('<svg onload=alert(1)>'.repeat(9)).toString('base64'))).status, 400); assert.equal((await F(navegador(), jpg)).status, 401);
+  const g = (await jefe.pedir('GET', '/api/equipo/buzon')).j.gente, id = Object.keys(g).find((k) => g[k].foto); const v = await fetch(base + '/api/equipo/foto?id=' + id, { headers: { cookie: jefe.cookie } });
+  assert.equal(v.headers.get('content-type'), 'image/jpeg'); assert.equal(Buffer.from(await v.arrayBuffer()).toString('base64'), jpg); assert.equal((await fetch(base + '/api/equipo/foto?id=' + id)).status, 401);
+});
+test('archivos: solo el dueño los elimina; van al disco USB y vuelven al restaurar', async () => {
+  const R = require('../servidor/app/respaldo'), t = fs.mkdtempSync(path.join(os.tmpdir(), 'ep3d-u-')), cfg = R.crearLlave('una frase bien larga');
+  const id = await mandar(ana, 'todos', 'pieza.stl', Buffer.from('solid x')), eq = path.join(t, 'usb', 'equipo', id + '.ep3d');
+  srv.db.guardar(); const copia = () => { fs.mkdirSync(path.join(t, 'usb'), { recursive: true }); return R.copiarEn(path.join(t, 'usb'), cfg, { datos: dir, limpios: path.join(t, 'no') }); };
+  const e = copia(); assert.equal(e.equipo, 3); assert.equal(e.sinEspacio, 0); assert.ok(fs.existsSync(eq));
+  const c = path.join(t, 'usb', 'copias'); R.restaurar(path.join(c, fs.readdirSync(c)[0]), path.join(t, 'nuevo'), 'una frase bien larga');
+  const s2 = crearServidor({ dir: path.join(t, 'nuevo') }); await new Promise((ok) => s2.listen(0, '127.0.0.1', ok));
+  const r = await fetch(`http://127.0.0.1:${s2.address().port}/api/equipo/archivo?id=${id}`, { headers: { cookie: ana.cookie } }); assert.equal(await r.text(), 'solid x'); s2.close();
+  assert.equal((await ana.pedir('POST', '/api/equipo/archivo/borrar', { id })).status, 403); assert.equal((await jefe.pedir('POST', '/api/equipo/archivo/borrar', { id })).status, 200);
+  assert.equal((await bajar(ana, id)).status, 404); assert.equal((await ana.pedir('GET', '/api/equipo/mensajes?con=todos')).j.mensajes.at(-1).archivo.borrado, true);
+  copia(); assert.ok(!fs.existsSync(eq), 'también se borra del disco'); fs.rmSync(t, { recursive: true, force: true });
+});
 test('mensajes: cifrados en disco, y se nota si alguien los toca', () => {
   const f = path.join(dir, 'mensajes.ep3d'), crudo = fs.readFileSync(f, 'utf8'), k = srv.db.claves.datos;
   for (const t of ['PETG', 'Beto', 'todos']) assert.ok(!crudo.includes(t) && !Buffer.from(crudo, 'base64').toString('latin1').includes(t));
   const l = crudo.trim().split('\n'), en = (lineas) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ep3d-m-')); fs.mkdirSync(d + '/copias'); fs.writeFileSync(d + '/mensajes.ep3d', lineas.join('\n') + '\n'); const m = new Mensajes(d, k); fs.rmSync(d, { recursive: true }); return m; };
-  assert.ok(en(l).integro); assert.equal(en(l).lista.length, 3);
-  assert.ok(!en([l[0], l[2]]).integro, 'quitar uno'); assert.ok(!en([l[1], l[0], l[2]]).integro, 'cambiar el orden');
+  assert.ok(en(l).integro); assert.equal(en(l).lista.length, 6);
+  assert.ok(!en([l[0], ...l.slice(2)]).integro, 'quitar uno'); assert.ok(!en([l[1], l[0], ...l.slice(2)]).integro, 'cambiar el orden');
 });
 test('equipo: al quitarlo pierde el acceso al instante y todo queda registrado', async () => {
   const id = Object.values(srv.db.datos.usuarios).find((u) => u.correo === 'beto@correo.co').id;
@@ -92,6 +140,6 @@ test('equipo: al quitarlo pierde el acceso al instante y todo queda registrado',
   assert.equal((await jefe.pedir('POST', '/api/admin/equipo/quitar', { id })).status, 200);
   assert.equal((await beto.pedir('GET', '/api/equipo/buzon')).status, 401);
   const r = await jefe.pedir('GET', '/api/admin/auditoria'), ev = r.j.eventos.map((e) => e.evento); assert.ok(r.j.integridad.ok);
-  for (const e of ['equipo_agregado', 'equipo_permisos', 'equipo_quitado']) assert.ok(ev.includes(e), e);
-  assert.equal((await jefe.pedir('GET', '/api/equipo/mensajes?con=' + id)).j.mensajes.length, 2, 'lo hablado se conserva');
+  for (const e of ['equipo_agregado', 'equipo_permisos', 'equipo_quitado', 'equipo_archivo_borrado']) assert.ok(ev.includes(e), e);
+  assert.equal((await jefe.pedir('GET', '/api/equipo/mensajes?con=' + id)).j.mensajes.length, 3, 'lo hablado se conserva');
 });

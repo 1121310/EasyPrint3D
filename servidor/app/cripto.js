@@ -79,15 +79,16 @@ function cifrar(texto, clave, contexto) {
   return Buffer.concat([Buffer.from('EP3D1'), iv, c.getAuthTag(), datos]);
 }
 
-function descifrar(buf, clave, contexto) {
+function descifrarBytes(buf, clave, contexto) {
   if (!Buffer.isBuffer(buf) || buf.length < 33 || buf.subarray(0, 5).toString() !== 'EP3D1') {
     throw new Error('archivo cifrado no reconocido');
   }
   const d = crypto.createDecipheriv('aes-256-gcm', clave, buf.subarray(5, 17));
   if (contexto) d.setAAD(Buffer.from(contexto));
   d.setAuthTag(buf.subarray(17, 33));
-  return Buffer.concat([d.update(buf.subarray(33)), d.final()]).toString('utf8'); // falla si alguien lo alteró
+  return Buffer.concat([d.update(buf.subarray(33)), d.final()]); // falla si alguien lo alteró
 }
+const descifrar = (buf, clave, contexto) => descifrarBytes(buf, clave, contexto).toString('utf8');
 
 // ---------- Fichas aleatorias ----------
 const ficha = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');
@@ -139,6 +140,6 @@ function verificarTotp(secretoB32, codigo, ultimoPaso = -1, ms = Date.now()) {
 const nuevoSecretoTotp = () => base32(crypto.randomBytes(20));
 
 module.exports = {
-  hashClave, verificarClave, necesitaRehash, cifrar, descifrar, ficha, sha256, iguales,
+  hashClave, verificarClave, necesitaRehash, cifrar, descifrar, descifrarBytes, ficha, sha256, iguales,
   base32, desdeBase32, hotp, verificarTotp, nuevoSecretoTotp, pasoTotp, SCRYPT
 };

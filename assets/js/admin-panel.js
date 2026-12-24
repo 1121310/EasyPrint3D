@@ -7,13 +7,13 @@
   if (!A || !$('lista-pedidos')) return;
 
   var ETAPAS = {
-    recibido: { nombre: 'Por revisar', ayuda: 'Abre el archivo del correo y confírmale el precio al cliente.', boton: 'Ya pagó', sigue: 'confirmado' },
-    confirmado: { nombre: 'Por imprimir', ayuda: 'Ya pagaron y esperan turno en la máquina.', boton: 'Empezar a imprimir', sigue: 'impresion' },
-    impresion: { nombre: 'Imprimiendo', ayuda: 'Están en la máquina.', boton: 'Ya se imprimió', sigue: 'calidad' },
-    calidad: { nombre: 'Por despachar', ayuda: 'Quita soportes, mide la pieza y envíala.', boton: 'Despachar', sigue: 'enviado' },
-    enviado: { nombre: 'En camino', ayuda: 'Ya salieron hacia el cliente.', boton: 'Ya le llegó', sigue: 'entregado' },
-    entregado: { nombre: 'Entregados', ayuda: '' },
-    cancelado: { nombre: 'Cancelados', ayuda: '' }
+    recibido: { nombre: 'Por revisar', boton: 'Ya pagó', sigue: 'confirmado' },
+    confirmado: { nombre: 'Por imprimir', boton: 'Empezar a imprimir', sigue: 'impresion' },
+    impresion: { nombre: 'Imprimiendo', boton: 'Ya se imprimió', sigue: 'calidad' },
+    calidad: { nombre: 'Por despachar', boton: 'Despachar', sigue: 'enviado' },
+    enviado: { nombre: 'En camino', boton: 'Ya le llegó', sigue: 'entregado' },
+    entregado: { nombre: 'Entregados' },
+    cancelado: { nombre: 'Cancelados' }
   };
   var VISTAS = [
     { id: 'hacer', nombre: 'Por hacer', etapas: ['recibido', 'confirmado', 'impresion', 'calidad'] },
@@ -27,7 +27,7 @@
     clave_restablecida: 'puso una contraseña nueva', admin_creado_en_la_pi: 'quedó como administrador (desde la Raspberry)', clave_admin_en_la_pi: 'cambió su contraseña (desde la Raspberry)',
     dos_pasos_quitado_en_la_pi: 'quitó la verificación en dos pasos (desde la Raspberry)',
     admin_pedido_eliminado: 'eliminó el pedido', admin_pedido_restaurado: 'restauró el pedido', admin_ajustes: 'cambió los intentos de contraseña', aviso_intentos: 'recibió un aviso por contraseñas erradas',
-    equipo_agregado: 'sumó al equipo a', equipo_permisos: 'cambió los permisos de', equipo_quitado: 'quitó del equipo a' };
+    equipo_archivo_borrado: 'eliminó del chat un archivo que envió', equipo_agregado: 'sumó al equipo a', equipo_permisos: 'cambió los permisos de', equipo_quitado: 'quitó del equipo a' };
   var TZ = 'America/Bogota';
   var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', timeZone: TZ });
   var fechaDia = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
@@ -171,7 +171,6 @@
       var h = el('h2', null, ETAPAS[e].nombre);
       h.appendChild(el('span', null, String(deEtapa.length)));
       g.appendChild(h);
-      if (ETAPAS[e].ayuda) g.appendChild(el('p', { 'class': 'grupo__ayuda' }, ETAPAS[e].ayuda));
       var ul = el('ul');
       deEtapa.forEach(function (p) { var li = fila(p); li.style.setProperty('--i', n++); ul.appendChild(li); });
       g.appendChild(ul);
@@ -179,7 +178,7 @@
     });
     $('pedidos-vacio').hidden = hay > 0;
     $('vacio-titulo').textContent = q ? 'No encontré nada con "' + q + '"' : vista === 'hacer' ? 'Nada pendiente' : 'Nada por aquí todavía';
-    $('vacio-texto').textContent = q ? 'Prueba con el nombre, el código o la guía.' : vista === 'hacer' ? 'Los pedidos de clientes con cuenta aparecen solos. Los demás te llegan al correo: agrégalos con el código del asunto.' : '';
+    $('vacio-texto').textContent = q ? 'Prueba con el nombre, el código o la guía.' : '';
   }
   function cargarPedidos() {
     return A.get('admin/pedidos').then(function (r) {
@@ -237,7 +236,7 @@
     b.disabled = true;
     A.post('admin/pedido/eliminar', { codigo: codigo, motivo: motivo }).then(function () {
       ficha.close();
-      aviso('Pedido ' + codigo + ' eliminado. Quedó registrado y el cliente ya no lo ve.');
+      aviso('Pedido ' + codigo + ' eliminado.');
       return cargarPedidos();
     }).catch(function (err) { if (err.status === 401) return fallo(err); $('pedido-mensaje').textContent = err.status === 404 && !err.datos.error ? 'Falta actualizar el programa de cuentas.' : err.message; }).then(function () { b.disabled = false; });
   });
@@ -254,7 +253,7 @@
         li.appendChild(el('p', null, p.eliminado.por + ', ' + fechaCorta.format(new Date(p.eliminado.fecha)) + ' a las ' + hora.format(new Date(p.eliminado.fecha))));
         b.addEventListener('click', function () {
           b.disabled = true;
-          A.post('admin/pedido/restaurar', { codigo: p.codigo }).then(function () { papelera.close(); aviso('Pedido ' + p.codigo + ' restaurado. El cliente lo vuelve a ver.'); if (conocidos) conocidos[p.codigo] = true; return cargarPedidos(); }).catch(fallo);
+          A.post('admin/pedido/restaurar', { codigo: p.codigo }).then(function () { papelera.close(); aviso('Pedido ' + p.codigo + ' restaurado.'); if (conocidos) conocidos[p.codigo] = true; return cargarPedidos(); }).catch(fallo);
         });
         li.appendChild(b); ul.appendChild(li);
       });
@@ -271,7 +270,7 @@
     $('form-pedido').reset();
     $('pedido-mensaje').textContent = '';
     $('editor-titulo').textContent = p ? nombre(p) : 'Pedido nuevo';
-    $('editor-bajada').textContent = p ? 'Llegó el ' + fechaCorta.format(new Date(p.creado)) : 'Para cotizaciones que te llegaron al correo.';
+    $('editor-bajada').textContent = p ? 'Llegó el ' + fechaCorta.format(new Date(p.creado)) : '';
     $('pedido-codigo').value = p ? p.codigo : '';
     $('pedido-codigo').readOnly = !!p;
     $('codigo-ayuda').hidden = !!p;
@@ -308,7 +307,7 @@
     A.post('admin/pedido', datos).then(function (r) {
       ficha.close();
       if (conocidos) conocidos[r.pedido.codigo] = true;
-      aviso('Guardado. El cliente ya lo puede ver.');
+      aviso('Guardado.');
       return cargarPedidos();
     }).catch(function (err) {
       if (err.status === 401) return fallo(err);
@@ -364,13 +363,16 @@
   var canal = 'todos', hilo = [], hayMas = false, canales = [];
   function cargarBuzon() {
     return A.get('equipo/buzon').then(function (r) {
-      canales = r.conversaciones;
+      canales = r.conversaciones; miId = r.yo || ''; gente = r.gente || {};
+      var c0 = $('mi-cara'); c0.textContent = ''; c0.appendChild(cara(miId, yo.nombre)); $('mi-nombre').textContent = yo.nombre.split(' ')[0];
+      if (r.archivos) { espacio = r.archivos; $('charla-espacio').textContent = dueno() ? 'Archivos: ' + peso(espacio.usado) + ' de ' + peso(espacio.usado + espacio.cupo) : ''; }
       var nuevos = canales.reduce(function (s, c) { return s + c.nuevos; }, 0);
       $('ind-mensajes').textContent = nuevos; $('ind-mensajes').hidden = !nuevos;
-      $('mensajes-bajada').textContent = !r.integro ? 'Atención: alguien alteró el archivo de mensajes. Los anteriores al daño siguen bien.' : canales.length < 2 ? 'Aún no hay nadie más en el equipo. Dale acceso a alguien en Equipo.' : '';
+      $('mensajes-bajada').textContent = !r.integro ? 'Atención: alguien alteró el archivo de mensajes. Los anteriores al daño siguen bien.' : '';
       var ul = $('canales'); ul.textContent = '';
       canales.forEach(function (c) {
         var li = el('li'), b = el('button', { type: 'button', 'aria-current': String(c.id === canal) });
+        b.appendChild(c.id === 'todos' ? el('span', { 'class': 'cara cara--todos', 'aria-hidden': 'true' }, String(Object.keys(gente).length)) : cara(c.cara || c.id, c.nombre));
         b.appendChild(el('strong', null, c.nombre + (c.salio ? ' (ya no está)' : '')));
         b.appendChild(el('span', null, c.ultimo ? c.ultimo.nombre.split(' ')[0] + ': ' + c.ultimo.texto : 'Sin mensajes'));
         if (c.nuevos) b.appendChild(el('em', null, String(c.nuevos)));
@@ -379,25 +381,44 @@
       });
     }).catch(function (err) { if (err.status !== 404) return fallo(err); $('tab-mensajes').hidden = true; });
   }
+  // Foto de la persona o sus iniciales, siempre del mismo color
+  var miId = '', gente = {}, TONOS = ['#FFC21A', '#62E08C', '#7FB8FF', '#FF9E80', '#D7A6FF', '#7FE3E0'];
+  function cara(id, nombre) {
+    var c = el('span', { 'class': 'cara', 'aria-hidden': 'true' }), p = nombre.split(' '), t = 0, i;
+    if (gente[id] && gente[id].foto) { c.appendChild(el('img', { src: '../api/equipo/foto?id=' + encodeURIComponent(id) + '&v=' + gente[id].foto, alt: '' })); return c; }
+    for (i = 0; i < nombre.length; i++) t = (t * 31 + nombre.charCodeAt(i)) % 997;
+    c.style.background = TONOS[t % TONOS.length]; c.textContent = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); return c;
+  }
+  function paisaje() { var d = new Date(), h = d.getHours() + d.getMinutes() / 60; $('charla-portada').setAttribute('data-imagen', [[5, 'tatacoa'], [8, 'cerros'], [16, 'cocora'], [18.5, 'caribe'], [20, 'sierra'], [24, 'ciudad']].filter(function (p) { return h < p[0]; })[0][1]); }
   function pintarHilo(abajo) {
-    var caja = $('hilo-mensajes'), c = canales.filter(function (x) { return x.id === canal; })[0], dia = '';
+    var caja = $('hilo-mensajes'), c = canales.filter(function (x) { return x.id === canal; })[0], dia = '', antes = null;
     var pegado = abajo || caja.scrollHeight - caja.scrollTop - caja.clientHeight < 60;
-    $('charla-titulo').textContent = c ? c.nombre : '';
+    paisaje(); $('charla-titulo').textContent = c ? c.nombre : '';
+    var cs = $('charla-caras'); cs.textContent = '';
+    if (canal === 'todos') Object.keys(gente).slice(0, 6).forEach(function (id) { cs.appendChild(cara(id, gente[id].nombre)); });
+    else if (c) cs.appendChild(cara(c.cara || c.id, c.nombre));
     $('form-mensaje').hidden = !!(c && c.salio);
     caja.textContent = '';
-    if (hayMas) { var m = el('button', { type: 'button', 'class': 'enlace-boton' }, 'Ver anteriores'); m.addEventListener('click', function () { traer(hilo[0].n); }); caja.appendChild(m); }
-    if (!hilo.length) caja.appendChild(el('p', { 'class': 'charla__nada' }, 'Aquí no hay mensajes todavía.'));
+    if (hayMas) { var m = el('button', { type: 'button', 'class': 'enlace-boton charla__mas' }, 'Ver anteriores'); m.addEventListener('click', function () { traer(hilo[0].n); }); caja.appendChild(m); }
+    if (!hilo.length) caja.appendChild(el('p', { 'class': 'charla__nada' }, 'Sin mensajes'));
     hilo.forEach(function (x) {
-      var f = new Date(x.fecha), k = claveDia.format(f), p = el('p', { 'data-mio': String(x.mio) });
-      if (k !== dia) { dia = k; caja.appendChild(el('p', { 'class': 'charla__dia' }, dias(x.fecha) === 0 ? 'Hoy' : dias(x.fecha) === 1 ? 'Ayer' : fechaDia.format(f))); }
-      p.appendChild(el('time', null, hora.format(f))); p.appendChild(el('b', null, x.nombre.split(' ')[0]));
-      var t = el('span'); // los códigos de pedido se pueden tocar
-      x.texto.split(/(\bEP-[A-Z0-9]{5}-[A-Z0-9]{5}\b)/).forEach(function (parte, i) {
-        var ped = i % 2 && pedidos.filter(function (q) { return q.codigo === parte; })[0];
-        if (!ped) { t.appendChild(document.createTextNode(parte)); return; }
-        var b = el('button', { type: 'button', 'class': 'enlace-boton' }, parte); b.addEventListener('click', function () { editar(ped); }); t.appendChild(b);
-      });
-      p.appendChild(t); caja.appendChild(p);
+      var f = new Date(x.fecha), k = claveDia.format(f), seguido;
+      if (k !== dia) { dia = k; antes = null; caja.appendChild(el('p', { 'class': 'charla__dia' }, dias(x.fecha) === 0 ? 'Hoy' : dias(x.fecha) === 1 ? 'Ayer' : fechaDia.format(f))); }
+      seguido = !!antes && antes.de === x.de && f - new Date(antes.fecha) < 5 * 60000; antes = x;
+      var p = el('div', { 'class': 'msj', 'data-mio': String(x.mio), 'data-seguido': String(seguido) }), g = el('div', { 'class': 'msj__caja' });
+      if (!x.mio) p.appendChild(seguido ? el('span', { 'class': 'cara cara--hueco' }) : cara(x.de, x.nombre));
+      if (!x.mio && !seguido) g.appendChild(el('b', null, x.nombre.split(' ')[0]));
+      if (x.archivo) g.appendChild(pieza(x));
+      if (x.texto) {
+        var t = el('p'); // los códigos de pedido se pueden tocar
+        x.texto.split(/(\bEP-[A-Z0-9]{5}-[A-Z0-9]{5}\b)/).forEach(function (parte, i) {
+          var ped = i % 2 && pedidos.filter(function (q) { return q.codigo === parte; })[0];
+          if (!ped) { t.appendChild(document.createTextNode(parte)); return; }
+          var b = el('button', { type: 'button', 'class': 'enlace-boton' }, parte); b.addEventListener('click', function () { editar(ped); }); t.appendChild(b);
+        });
+        g.appendChild(t);
+      }
+      g.appendChild(el('time', null, hora.format(f))); p.appendChild(g); caja.appendChild(p);
     });
     if (pegado) caja.scrollTop = caja.scrollHeight;
   }
@@ -413,23 +434,113 @@
     }).catch(fallo);
   }
   function abrirMensajes() { return cargarBuzon().then(function () { hilo = []; pintarHilo(true); return traer(); }); }
+
+  // Fotos y archivos
+  var espacio = { max: 500 * 1048576, parte: 4 * 1048576 }, porEnviar = [], piezas = {}, cancelado = false;
+  function urlDe(a, ver) { return '../api/equipo/archivo?id=' + encodeURIComponent(a.id) + (ver ? '&ver=1' : ''); }
+  function pieza(x) {
+    var a = x.archivo;
+    if (a.borrado) return el('p', { 'class': 'pieza__fuera' }, a.nombre + ' (eliminado)');
+    if (piezas[a.id]) return piezas[a.id]; // se reutiliza: así una foto no se descarga otra vez con cada mensaje nuevo
+    var c = piezas[a.id] = el('div', { 'class': 'pieza' }), foto = a.tipo && a.tam < 15e6;
+    if (foto) {
+      var ver = el('button', { type: 'button', 'class': 'pieza__foto', 'aria-label': 'Ver ' + a.nombre }), im = el('img', { src: urlDe(a, true), alt: a.nombre, loading: 'lazy' });
+      im.addEventListener('load', function () { var h = $('hilo-mensajes'); if (h.scrollHeight - h.scrollTop - h.clientHeight < im.offsetHeight + 90) h.scrollTop = h.scrollHeight; });
+      ver.addEventListener('click', function () { $('visor-foto').src = im.src; $('visor-foto').alt = a.nombre; $('visor-bajar').href = urlDe(a); $('visor-bajar').setAttribute('download', a.nombre); $('visor').showModal(); });
+      ver.appendChild(im); c.appendChild(ver);
+    } else {
+      var en = el('a', { href: urlDe(a), download: a.nombre, 'class': 'pieza__archivo' }), n = el('span');
+      en.appendChild(el('b', { 'aria-hidden': 'true' }, ((a.nombre.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1] || 'doc').toUpperCase()));
+      n.appendChild(el('strong', null, a.nombre)); n.appendChild(el('small', null, peso(a.tam))); en.appendChild(n); c.appendChild(en);
+    }
+    if (dueno()) {
+      var q = el('button', { type: 'button', 'class': 'pieza__quitar' }, 'Eliminar');
+      q.addEventListener('click', function () {
+        if (q.textContent === 'Eliminar') { q.textContent = '¿Seguro?'; setTimeout(function () { q.textContent = 'Eliminar'; }, 4000); return; }
+        A.post('equipo/archivo/borrar', { id: a.id }).then(function () { a.borrado = true; delete piezas[a.id]; pintarHilo(); return cargarBuzon(); }).catch(fallo);
+      });
+      c.appendChild(q);
+    }
+    return c;
+  }
+  $('visor-cerrar').addEventListener('click', function () { $('visor').close(); });
+  $('visor').addEventListener('click', function (e) { if (e.target === this) this.close(); });
+
+  // Foto de perfil: se recorta y reduce aquí mismo, así viaja liviana y sin los datos ocultos de la cámara
+  $('cambiar-foto').addEventListener('click', function () { $('mi-foto').click(); });
+  $('mi-foto').addEventListener('change', function () {
+    var f = this.files[0]; this.value = ''; if (!f) return;
+    createImageBitmap(f).then(function (b) {
+      var l = Math.min(b.width, b.height), c = el('canvas', { width: 96, height: 96 }), q = 0.8, d;
+      c.getContext('2d').drawImage(b, (b.width - l) / 2, (b.height - l) / 2, l, l, 0, 0, 96, 96);
+      do { d = c.toDataURL('image/jpeg', q).split(',')[1]; q -= 0.12; } while (d.length > 7000 && q > 0.1);
+      return A.post('equipo/foto', { foto: d }).then(cargarBuzon).then(function () { pintarHilo(); });
+    }, function () { throw new Error('No pude leer esa foto. Prueba con otra.'); }).catch(function (e) { $('mensaje-error').textContent = e.message; });
+  });
+  function agregarArchivos(lista) {
+    var e = '';
+    Array.prototype.forEach.call(lista, function (f) {
+      if (f.size > espacio.max) e = f.name + ' pesa más de ' + Math.round(espacio.max / 1048576) + ' MB.'; else if (!f.size) e = f.name + ' está vacío.'; else if (porEnviar.length >= 10) e = 'Máximo 10 archivos a la vez.'; else porEnviar.push(f);
+    });
+    $('mensaje-error').textContent = e; pintarPorEnviar();
+  }
+  function pintarPorEnviar(avance) {
+    var ul = $('por-enviar'); ul.textContent = ''; ul.hidden = !porEnviar.length;
+    porEnviar.forEach(function (f, i) {
+      var li = el('li'), b = el('button', { type: 'button', 'class': 'enlace-boton' }, avance === undefined ? 'Quitar' : 'Cancelar');
+      li.appendChild(el('span', null, f.name)); li.appendChild(el('small', null, i === 0 && avance !== undefined ? Math.round(avance * 100) + ' %' : peso(f.size)));
+      if (avance === undefined || i === 0) li.appendChild(b);
+      b.addEventListener('click', function () { if (avance === undefined) { porEnviar.splice(i, 1); pintarPorEnviar(); } else cancelado = true; });
+      if (i === 0 && avance !== undefined) { var n = el('i'); n.style.width = avance * 100 + '%'; li.appendChild(n); }
+      ul.appendChild(li);
+    });
+  }
+  // Uno por uno y parte por parte; si se cae la conexión, cada parte se intenta cuatro veces
+  function enviarArchivos(con, texto, campo) {
+    var f = porEnviar[0]; cancelado = false; uso = Date.now();
+    pintarPorEnviar(0);
+    return A.post('equipo/archivo/iniciar', { con: con, nombre: f.name, tam: f.size, texto: texto }).then(function (r) {
+      var total = Math.ceil(f.size / r.parte);
+      function sigue(n, intento) {
+        if (cancelado) return A.post('equipo/archivo/cancelar', { id: r.id }).then(function () { throw new Error('Envío cancelado.'); });
+        uso = Date.now();
+        return A.subir('equipo/archivo/parte?id=' + r.id + '&n=' + n, f.slice(n * r.parte, (n + 1) * r.parte)).then(function (x) {
+          pintarPorEnviar((n + 1) / total); return x.listo ? x : sigue(n + 1, 0);
+        }, function (err) {
+          if (intento >= 3 || !(err.sinServidor || err.status === 429 || (err.datos && err.datos.reintentar))) throw err;
+          return new Promise(function (ok) { setTimeout(ok, 1500 * (intento + 1)); }).then(function () { return sigue(n, intento + 1); });
+        });
+      }
+      return sigue(0, 0);
+    }).then(function () { porEnviar.shift(); campo.value = ''; pintarPorEnviar(); return porEnviar.length ? enviarArchivos(con, '', campo) : null; },
+      function (err) { if (cancelado) porEnviar.shift(); pintarPorEnviar(); throw err; });
+  }
+  $('adjuntar').addEventListener('click', function () { $('mensaje-archivos').click(); });
+  $('mensaje-archivos').addEventListener('change', function () { agregarArchivos(this.files); this.value = ''; });
+  $('mensaje-texto').addEventListener('paste', function (e) { if (e.clipboardData && e.clipboardData.files.length) { e.preventDefault(); agregarArchivos(e.clipboardData.files); } });
+  var zona = document.querySelector('.charla__caja');
+  ['dragover', 'dragleave', 'drop'].forEach(function (t) { zona.addEventListener(t, function (e) {
+    if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') < 0) return;
+    e.preventDefault(); zona.classList.toggle('charla__caja--suelta', t === 'dragover');
+    if (t === 'drop' && !$('form-mensaje').hidden && !$('form-mensaje').querySelector('[type=submit]').disabled) agregarArchivos(e.dataTransfer.files);
+  }); });
+
   function refrescarHilo() { return traer().then(cargarBuzon); }
   $('form-mensaje').addEventListener('submit', function (e) {
     e.preventDefault();
-    var i = $('mensaje-texto'), b = this.querySelector('button'), t = i.value.trim();
-    if (!t || b.disabled) return;
+    var i = $('mensaje-texto'), b = this.querySelector('[type=submit]'), t = i.value.trim();
+    if ((!t && !porEnviar.length) || b.disabled) return;
     b.disabled = true; $('mensaje-error').textContent = '';
-    A.post('equipo/mensaje', { con: canal, texto: t }).then(function () { i.value = ''; return traer(); })
+    (porEnviar.length ? enviarArchivos(canal, t, i) : A.post('equipo/mensaje', { con: canal, texto: t }).then(function () { i.value = ''; })).then(function () { return traer(); })
       .catch(function (err) { if (err.status === 401) return fallo(err); $('mensaje-error').textContent = err.message; }).then(function () { b.disabled = false; i.focus(); });
   });
   $('mensaje-texto').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form-mensaje').requestSubmit(); } });
 
   // ---------- Equipo ----------
-  var TEXTOS = { pedidos: ['Pedidos', 'ver los pedidos, moverlos de etapa y ver a dónde se envían'], eliminar: ['Eliminar pedidos', 'quitarlos de la lista y restaurarlos'], clientes: ['Clientes', 'ver nombres, correos y cuántos pedidos tienen'],
-    claves: ['Contraseñas', 'dar códigos para cambiarlas y bloquear cuentas. Nadie puede verlas'], visitas: ['Visitas', 'ver las estadísticas de la página'], actividad: ['Actividad', 'ver quién hizo qué'], servidor: ['Servidor', 'ver cómo está la Raspberry, sin cambiar nada'] };
+  var TEXTOS = { pedidos: 'Pedidos', eliminar: 'Eliminar pedidos', clientes: 'Clientes', claves: 'Contraseñas', visitas: 'Visitas', actividad: 'Actividad', servidor: 'Servidor' };
   Object.keys(TEXTOS).forEach(function (k) {
     var l = el('label'), i = el('input', { type: 'checkbox', value: k }), t = el('span');
-    t.appendChild(el('strong', null, TEXTOS[k][0])); t.appendChild(document.createTextNode(': ' + TEXTOS[k][1] + '.'));
+    t.textContent = TEXTOS[k];
     if (k === 'pedidos') i.setAttribute('checked', '');
     l.appendChild(i); l.appendChild(t); $('equipo-permisos').appendChild(l);
     i.addEventListener('change', function () { // unos permisos necesitan otros
@@ -452,13 +563,13 @@
       r.equipo.forEach(function (p) {
         var li = el('li', { 'class': 'grupo' }), h = el('h2', null, p.nombre), acc = el('div', { 'class': 'botones' });
         li.appendChild(h); li.appendChild(el('p', { 'class': 'grupo__ayuda' }, p.correo));
-        li.appendChild(el('p', { 'class': 'equipo__estado', 'data-ok': String(p.dosPasos && !p.bloqueado) }, p.bloqueado ? 'Bloqueada. No puede entrar' : !p.dosPasos ? 'Falta: tiene que activar la verificación en dos pasos en su cuenta' : p.conectado ? 'En línea' : (p.ultimoAcceso ? 'Entró ' + hace(p.ultimoAcceso) : 'No ha entrado')));
-        li.appendChild(el('p', null, 'Puede: ' + (p.permisos.map(function (k) { return TEXTOS[k][0].toLowerCase(); }).join(', ') || 'solo mensajes') + '.'));
+        li.appendChild(el('p', { 'class': 'equipo__estado', 'data-ok': String(p.dosPasos && !p.bloqueado) }, p.bloqueado ? 'Bloqueada. No puede entrar' : !p.dosPasos ? 'Falta activar la verificación en dos pasos' : p.conectado ? 'En línea' : (p.ultimoAcceso ? 'Entró ' + hace(p.ultimoAcceso) : 'No ha entrado')));
+        li.appendChild(el('p', null, p.permisos.map(function (k) { return TEXTOS[k]; }).join(', ') || 'Solo mensajes'));
         [['Cambiar permisos', function () { formEquipo(p); $('form-equipo').scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' }); $('equipo-clave').focus({ preventScroll: true }); }],
           ['Escribirle', function () { canal = p.id; pestana('mensajes'); }],
           ['Quitar del equipo', function (b) {
             if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = '¿Seguro? Toca otra vez'; setTimeout(function () { b.removeAttribute('data-seguro'); b.textContent = 'Quitar del equipo'; }, 4000); return; }
-            A.post('admin/equipo/quitar', { id: p.id }).then(function () { aviso(p.nombre + ' ya no tiene acceso al panel. Su cuenta de cliente sigue igual.'); formEquipo(null); return cargarEquipo(); }).catch(fallo);
+            A.post('admin/equipo/quitar', { id: p.id }).then(function () { aviso(p.nombre + ' ya no tiene acceso.'); formEquipo(null); return cargarEquipo(); }).catch(fallo);
           }]].forEach(function (x) { var b = el('button', { type: 'button', 'class': 'boton boton--borde boton--peq' }, x[0]); b.addEventListener('click', function () { x[1](b); }); acc.appendChild(b); });
         li.appendChild(acc); ul.appendChild(li);
       });
@@ -471,7 +582,7 @@
     b.disabled = true; $('equipo-mensaje').textContent = '';
     A.post('admin/equipo/guardar', { correo: $('equipo-correo').value, permisos: permisos, clave: $('equipo-clave').value }).then(function (r) {
       formEquipo(null);
-      aviso(r.nuevo ? 'Listo. Pídele que entre a su cuenta y active la verificación en dos pasos: sin eso no abre el panel.' : 'Permisos guardados. Ya están funcionando.');
+      aviso(r.nuevo ? 'Listo. Falta que active la verificación en dos pasos en su cuenta.' : 'Permisos guardados.');
       scrollTo(0, 0);
       return cargarEquipo();
     }).catch(function (err) { if (err.datos && err.datos.sinSesion) return fallo(err); $('equipo-mensaje').textContent = err.message; $('equipo-clave').value = ''; }).then(function () { b.disabled = false; });
@@ -483,7 +594,6 @@
     return A.get('admin/ajustes').then(function (r) {
       limitesAj = r.limites;
       Object.keys(r.ajustes).forEach(function (k) { $('aj-' + k).value = r.ajustes[k]; });
-      $('ajustes-correo').textContent = r.correo ? 'El aviso le llega por correo, máximo uno al día.' : 'Por ahora el cliente ve el aviso al entrar a su cuenta. Cuando conectes el correo, también le llegará por ahí.';
       var ul = $('lista-avisos'); ul.textContent = '';
       r.avisos.slice(0, 5).forEach(function (a) {
         var li = el('li'), t = el('p');
@@ -518,7 +628,7 @@
       var malos = r.eventos.filter(function (e) { return /_fallo$/.test(e.evento) && Date.now() - Date.parse(e.fecha) < 86400000; }).length;
       $('actividad-titulo').textContent = !r.integridad.ok ? 'Alguien alteró el registro' : malos ? malos + (malos === 1 ? ' intento fallido' : ' intentos fallidos') + ' en las últimas 24 horas' : 'Sin nada raro';
       $('auditoria-integridad').textContent = !r.integridad.ok ? 'La cadena se rompe en el evento ' + r.integridad.rota + '. Cambia tus contraseñas y revisa la Raspberry.'
-        : malos ? 'Uno o dos suelen ser errores al escribir. Si son muchos con el mismo correo, avísale a esa persona.' : 'Nadie ha fallado la contraseña en las últimas 24 horas y el registro está completo.';
+        : '';
       var lista = $('lista-auditoria'), ultimo = '', ul;
       lista.textContent = '';
       r.eventos.forEach(function (e) {
@@ -547,7 +657,7 @@
   function peso(b) { var u = ['B', 'KB', 'MB', 'GB'], i = 0; while (b >= 1000 && i < 3) { b /= 1000; i++; } return decimal.format(b) + ' ' + u[i]; }
   function lapso(ms) { var h = ms / 3600000; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' días'; }
   function alcance(d) { return d === null || d > 3650 ? 'más de 10 años' : d > 730 ? 'unos ' + Math.floor(d / 365) + ' años' : d > 60 ? 'unos ' + Math.floor(d / 30) + ' meses' : 'unos ' + d + ' días'; }
-  // Barras como las de htop: [||||||      ] 43 %
+  // Barras de uso
   var barras = {};
   function medidor(f) {
     var m = barras[f[0]];
@@ -559,7 +669,7 @@
       $('medidores').appendChild(m.caja);
     }
     m.caja.setAttribute('data-mal', String(!!f[3]));
-    m.valor.textContent = f[1].replace(' en uso', ''); m.texto.textContent = f[2];
+    m.valor.textContent = f[1].replace(' en uso', ''); m.texto.textContent = f[3] ? f[2] : ''; m.texto.hidden = !f[3];
     requestAnimationFrame(function () { m.nivel.style.width = Math.max(0, Math.min(1, f[4])) * 100 + '%'; });
   }
   function cargarServidor() {
@@ -570,10 +680,10 @@
       $('espacio-total').textContent = 'libres de ' + peso(r.disco.total);
       $('espacio-usado').style.width = (lleno * 100) + '%';
       $('espacio-barra').setAttribute('data-mal', String(poco));
-      $('espacio-estimacion').textContent = !e.listo ? 'Estoy midiendo cuánto crece. En ' + e.faltan + (e.faltan === 1 ? ' día' : ' días') + ' te digo para cuánto alcanza.'
-        : 'Al ritmo de ahora alcanza para ' + alcance(e.dias) + (e.porDia > 100000 ? '. Crece ' + peso(e.porDia) + ' al día.' : '. Casi no crece.');
+      $('espacio-estimacion').textContent = !e.listo ? ''
+        : 'Alcanza para ' + alcance(e.dias);
       var filas = [
-        ['Tus datos', peso(r.datos), r.clientes + ' cuentas y ' + r.pedidos + ' pedidos, con sus copias diarias.'],
+        ['Tus datos', peso(r.datos), ''],
         ['Memoria', Math.round(mem * 100) + ' % en uso', mem > 0.9 ? 'Está casi llena. Reinicia la Raspberry si la página va lenta.' : 'Tiene ' + peso(r.memoria.libre) + ' disponibles.', mem > 0.9, mem],
         ['Procesador', Math.round(r.carga * 100) + ' % en uso', r.carga > 0.9 ? 'Muy ocupado ahora mismo. Suele ser el antivirus o una actualización.' : 'Trabaja tranquilo.', false, r.carga],
         r.temperatura !== null && ['Temperatura', decimal.format(r.temperatura) + ' °C', r.temperatura >= 75 ? 'Muy caliente. Ponla en un lugar ventilado o con disipador.' : r.temperatura >= 65 ? 'Tibia, pero normal si está trabajando.' : 'Normal.', r.temperatura >= 75, (r.temperatura - 20) / 80],
@@ -588,23 +698,23 @@
       us.forEach(function (u) {
         var viejo = !u.copia || Date.now() - u.copia > 864e5, usado = u.conectada ? 1 - u.disco.libre / u.disco.total : 0;
         filas.push(['Disco ' + u.nombre, u.conectada ? peso(u.disco.libre) + ' libres' : 'Desconectado',
-          !u.conectada ? 'Conéctalo: se vuelve a usar solo en menos de una hora.' : !u.copia ? 'Todavía no tiene copias.' : 'Copia hace ' + lapso(Date.now() - u.copia) + '. Guarda ' + u.copias + (u.copias === 1 ? ' día' : ' días') + ' de copias y ' + u.archivos + (u.archivos === 1 ? ' archivo 3D.' : ' archivos 3D.'),
-          !u.conectada || viejo || usado > 0.92, usado]);
+          !u.conectada ? 'Conéctalo: se vuelve a usar solo en menos de una hora.' : !u.copia ? 'Todavía no tiene copias.' : 'Copia hace ' + lapso(Date.now() - u.copia) + '. Guarda ' + u.copias + (u.copias === 1 ? ' día' : ' días') + ' de copias y ' + u.archivos + (u.archivos === 1 ? ' archivo.' : ' archivos.') + (u.sinEspacio ? ' No le cupieron ' + u.sinEspacio + ' archivos del equipo: usa un disco más grande.' : ''),
+          !u.conectada || viejo || !!u.sinEspacio || usado > 0.92, usado]);
       });
-      if (r.unidades && !us.length) filas.push(['Disco USB', 'Sin conectar', 'Conecta un SSD y en la Raspberry escribe: sudo bash ~/EasyPrint3D/servidor/disco.sh ver']);
+      if (r.unidades && !us.length) filas.push(['Disco USB', 'Sin conectar', '']);
       filas.filter(function (f) { return f[4] !== undefined; }).forEach(medidor);
       var lista = $('salud'), males = poco ? ['Queda poco espacio'] : [];
       lista.textContent = '';
       filas.forEach(function (f) {
         var li = el('li', { 'data-mal': String(!!f[3]) });
-        li.appendChild(el('span', null, f[0])); li.appendChild(el('strong', null, f[1])); li.appendChild(el('p', null, f[2]));
+        li.appendChild(el('span', null, f[0])); li.appendChild(el('strong', null, f[1])); if (f[3]) li.appendChild(el('p', null, f[2]));
         if (f[3]) males.push(f[0] + ': ' + f[1].toLowerCase());
         if (f[4] === undefined) lista.appendChild(li);
       });
       senal.males = males; torre();
       $('ind-servidor').hidden = !males.length;
       $('servidor-titulo').textContent = males.length ? 'La Raspberry necesita atención' : 'La Raspberry está bien';
-      $('servidor-bajada').textContent = males.length ? males.join('. ') + '.' : r.temperatura === null ? 'Tiene espacio y memoria de sobra.' : 'Tiene espacio, memoria y buena temperatura.';
+      $('servidor-bajada').textContent = males.length ? males.join('. ') + '.' : '';
     }).catch(function (err) {
       if (err.status !== 404) return fallo(err);
       $('servidor-cuerpo').hidden = true;
