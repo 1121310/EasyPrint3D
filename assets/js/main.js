@@ -63,6 +63,25 @@
     return n;
   }
 
+  // Cara triste impresa en rojo, para los pedidos cancelados
+  window.EPTriste = function () {
+    var caja = el('div', { 'class': 'triste', role: 'img', 'aria-label': 'Cara triste: pedido cancelado' });
+    var s = svg('svg', { viewBox: '-100 -100 200 215', 'aria-hidden': 'true' });
+    var n = 13, h = 180 / n;
+    for (var i = 0; i < n; i++) { // se imprime de abajo hacia arriba
+      var y = 90 - (i + 0.5) * h, w = Math.sqrt(90 * 90 - y * y);
+      svg('rect', { x: -w, y: y - h * 0.44, width: w * 2, height: h * 0.88, rx: h * 0.44, 'class': 'triste__capa' }, s).style.animationDelay = (i * 0.07) + 's';
+    }
+    var cara = svg('g', { 'class': 'triste__cara' }, s);
+    svg('path', { d: 'M-52-34 -24-44M52-34 24-44', 'class': 'triste__ceja' }, cara);
+    svg('ellipse', { cx: -34, cy: -14, rx: 9, ry: 13, 'class': 'triste__ojo' }, cara);
+    svg('ellipse', { cx: 34, cy: -14, rx: 9, ry: 13, 'class': 'triste__ojo' }, cara);
+    svg('path', { d: 'M-36 50Q0 14 36 50', 'class': 'triste__boca' }, cara);
+    svg('path', { d: 'M34 6c8 11 11 16 11 21a11 11 0 0 1-22 0c0-5 3-10 11-21Z', 'class': 'triste__lagrima' }, cara);
+    caja.appendChild(s);
+    return caja;
+  };
+
   // Materiales: el largo del cordón es la temperatura que aguanta (datos de config.js)
   var listaMateriales = document.getElementById('materiales-lista');
   if (C && listaMateriales) {
@@ -143,17 +162,31 @@
       }
       var L = 26, k = L * 0.866, alto = base * L + z * L + 6;
       var s = svg('svg', { viewBox: (-3 * k - 3) + ' ' + (-z * L - 3) + ' ' + (6 * k + 6) + ' ' + alto, 'aria-hidden': 'true' });
-      puestos.forEach(function (p) {
+      puestos.forEach(function (p, n) {
+        var cubo = svg('g', { 'class': 'cubo' }, s);
+        cubo.style.animationDelay = (n * 0.045).toFixed(3) + 's';
         var cx = (p[0] - p[1]) * k, cy = (p[0] + p[1]) * L / 2 - p[2] * L, q = function (a) { return a.map(function (o) { return (cx + o[0]) + ',' + (cy + o[1]); }).join(' '); };
-        svg('polygon', { 'class': 'cubo-a', points: q([[0, -L], [k, -L / 2], [0, 0], [-k, -L / 2]]) }, s);
-        svg('polygon', { 'class': 'cubo-b', points: q([[-k, -L / 2], [0, 0], [0, L], [-k, L / 2]]) }, s);
-        svg('polygon', { 'class': 'cubo-c', points: q([[k, -L / 2], [0, 0], [0, L], [k, L / 2]]) }, s);
+        svg('polygon', { 'class': 'cubo-a', points: q([[0, -L], [k, -L / 2], [0, 0], [-k, -L / 2]]) }, cubo);
+        svg('polygon', { 'class': 'cubo-b', points: q([[-k, -L / 2], [0, 0], [0, L], [-k, L / 2]]) }, cubo);
+        svg('polygon', { 'class': 'cubo-c', points: q([[k, -L / 2], [0, 0], [0, L], [k, L / 2]]) }, cubo);
       });
       li.appendChild(s);
       li.appendChild(el('strong', null, '−' + Math.round(d.porcentaje * 100) + ' %'));
       li.appendChild(el('span', null, 'desde ' + d.desde + ' piezas'));
       escalones.appendChild(li);
     });
+  }
+
+  // Materiales, cubos y mapa entran con movimiento la primera vez que se ven
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var oe = new IntersectionObserver(function (vistas) {
+      vistas.forEach(function (v) {
+        if (!v.isIntersecting) return;
+        v.target.classList.remove('espera'); v.target.classList.add('entra');
+        oe.unobserve(v.target);
+      });
+    }, { threshold: 0.25 });
+    document.querySelectorAll('.materiales, .escalones, .mapa-caja').forEach(function (n) { n.classList.add('espera'); oe.observe(n); });
   }
 
   // El hilo del proceso se dibuja al llegar a él

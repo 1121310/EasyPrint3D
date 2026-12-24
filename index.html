@@ -14,16 +14,17 @@
   <meta name="theme-color" content="#F5F5F6">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css?v=2026122402">
-  <script src="assets/js/mantenimiento.js?v=2026122402"></script>
-  <script src="assets/js/filamento.js?v=2026122402"></script>
-  <script src="assets/js/seguridad.js?v=2026122402"></script>
-  <script src="assets/js/config.js?v=2026122402" defer></script>
-  <script src="assets/js/main.js?v=2026122402" defer></script>
-  <script src="assets/js/bogota-ruta.js?v=2026122402" defer></script>
-  <script src="assets/js/mapa-bogota.js?v=2026122402" defer></script>
-  <script src="assets/js/visitas.js?v=2026122402" defer></script>
-  <script src="assets/js/pieza.js?v=2026122402" defer></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=2026122404">
+  <script src="assets/js/mantenimiento.js?v=2026122404"></script>
+  <script src="assets/js/filamento.js?v=2026122404"></script>
+  <script src="assets/js/seguridad.js?v=2026122404"></script>
+  <script src="assets/js/config.js?v=2026122404" defer></script>
+  <script src="assets/js/main.js?v=2026122404" defer></script>
+  <script src="assets/js/bogota-ruta.js?v=2026122404" defer></script>
+  <script src="assets/js/mapa-bogota.js?v=2026122404" defer></script>
+  <script src="assets/js/visitas.js?v=2026122404" defer></script>
+  <script src="assets/js/despiece.js?v=2026122404" defer></script>
+  <script src="assets/js/pieza.js?v=2026122404" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -64,6 +65,17 @@
               <button type="button" data-pieza="maceta" aria-pressed="false">Maceta</button>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="despiece" id="despiece" aria-label="Cómo está hecha una pieza por dentro">
+      <div class="despiece__fijo">
+        <canvas id="despiece-lienzo" role="img" aria-label="Una perilla impresa en 3D que se separa por capas y muestra su relleno"></canvas>
+        <div class="contenedor despiece__textos">
+          <div data-momento class="activo"><h2>Por fuera, una sola pieza</h2><p>Firme, del color que elijas y lista para usar.</p></div>
+          <div data-momento><h2>Por dentro, muchas capas</h2><p>Cada una se apoya en la anterior. Miden entre 0,12 y 0,28 mm, según la calidad que pidas.</p></div>
+          <div data-momento><h2>Llena solo lo necesario</h2><p>Con 20 % de relleno basta casi siempre. Si va a cargar peso, le ponemos más.</p></div>
         </div>
       </div>
     </section>
@@ -216,7 +228,6 @@
       </div>
       <div class="pie__base">
         <p>© <span data-anio>2026</span> EasyPrint3D S.A.S.</p>
-        <div class="pie__filamento"><span>Color de la página</span><div class="carretes" data-carretes role="group" aria-label="Color de la página"></div></div>
       </div>
     </div>
   </footer>

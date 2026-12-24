@@ -56,7 +56,7 @@
     var actual = orden.indexOf(p.estado);
     var cancelado = p.estado === 'cancelado';
     var li = el('li', { 'class': 'pedido', 'data-estado': p.estado });
-    li.appendChild(window.EPCapas(actual + 1, orden.length));
+    li.appendChild(cancelado ? window.EPTriste() : window.EPCapas(actual + 1, orden.length));
     var cuerpo = el('div');
     var cabeza = el('div', { 'class': 'pedido__cabeza' });
     cabeza.appendChild(el('p', { 'class': 'pedido__codigo' }, p.codigo));
@@ -157,22 +157,6 @@
   });
 
   // ---------- Seguridad ----------
-  function pintarEscudo(numSesiones) {
-    var items = [
-      [true, 'Contraseña de 12 caracteres o más, guardada con scrypt'],
-      [true, 'Datos cifrados con AES-256 en nuestro servidor'],
-      [usuario.dosPasos, usuario.dosPasos ? 'Verificación en dos pasos activa' : 'Activa la verificación en dos pasos'],
-      [numSesiones <= 2, numSesiones <= 2 ? 'Pocas sesiones abiertas' : 'Tienes ' + numSesiones + ' sesiones abiertas: cierra las que no reconozcas']
-    ];
-    var lista = $('escudo-lista');
-    lista.textContent = '';
-    var ok = 0;
-    items.forEach(function (it) { if (it[0]) ok++; lista.appendChild(el('li', { 'data-ok': String(!!it[0]) }, it[1])); });
-    $('escudo-relleno').textContent = '';
-    $('escudo-relleno').appendChild(window.EPCapas(ok, 4));
-    $('escudo-titulo').textContent = ok === 4 ? 'Protección máxima' : ok === 3 ? 'Protección alta' : 'Protección básica';
-  }
-
   function pintarDosPasos() {
     var activo = usuario.dosPasos;
     $('dos-pasos-estado').textContent = activo ? 'Activa. Al entrar te pediremos un código de tu celular.' : 'Desactivada.';
@@ -187,6 +171,7 @@
     A.post('dos-pasos/iniciar').then(function (r) {
       $('dos-pasos-secreto').textContent = r.secreto.match(/.{1,4}/g).join(' ');
       $('dos-pasos-uri').href = r.uri;
+      window.EPQr.dibujar($('dos-pasos-qr'), r.uri);
       $('dos-pasos-apagado').hidden = true;
       $('dos-pasos-configurar').hidden = false;
       $('activar-codigo').focus();
@@ -253,18 +238,29 @@
     var so = /Android/.test(a) ? 'Android' : /iPhone|iPad/.test(a) ? 'iPhone' : /Windows/.test(a) ? 'Windows' : /Mac OS/.test(a) ? 'Mac' : /Linux/.test(a) ? 'Linux' : '';
     return nav + (so ? ' en ' + so : '');
   }
+  var paises; try { paises = new Intl.DisplayNames(['es'], { type: 'region' }); } catch (x) { paises = null; }
+  function lugar(l) { // aproximado: sale de la red, no del GPS
+    if (!l || !l.pais) return '';
+    return (l.ciudad ? l.ciudad + ', ' : '') + (paises ? paises.of(l.pais) : l.pais);
+  }
   function cargarSesiones() {
     return A.get('sesiones').then(function (r) {
       var lista = $('lista-sesiones');
       lista.textContent = '';
       r.sesiones.forEach(function (s) {
-        var li = el('li', { 'class': 'sesion' + (s.actual ? ' sesion--actual' : '') });
-        li.appendChild(el('strong', null, nombreAgente(s.agente) + (s.actual ? ' (esta)' : '')));
-        li.appendChild(el('span', null, 'Red ' + s.ip + ', activa ' + fechaHora.format(new Date(s.vista))));
+        var li = el('li', { 'class': 'sesion' }), t = el('div');
+        t.appendChild(el('strong', null, nombreAgente(s.agente)));
+        t.appendChild(el('span', null, (lugar(s.lugar) ? lugar(s.lugar) + '. ' : '') + (s.actual ? 'En uso ahora' : 'Última vez: ' + fechaHora.format(new Date(s.vista)))));
+        li.appendChild(t);
+        if (s.actual) li.appendChild(el('b', null, 'Este dispositivo'));
+        else {
+          var c = el('button', { type: 'button', 'class': 'enlace-boton' }, 'Cerrar');
+          c.addEventListener('click', function () { A.post('sesiones/cerrar', { id: s.id }).then(cargarSesiones).catch(function (err) { if (!fallo(err)) aviso(err.message, 'error'); }); });
+          li.appendChild(c);
+        }
         lista.appendChild(li);
       });
       $('cerrar-otras').hidden = r.sesiones.length < 2;
-      pintarEscudo(r.sesiones.length);
     }).catch(fallo);
   }
   $('cerrar-otras').addEventListener('click', function () {
