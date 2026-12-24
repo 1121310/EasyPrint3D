@@ -129,7 +129,7 @@
   };
 
   // ---------- 4. Archivos 3D ----------
-  var MAX_BYTES = 10 * 1024 * 1024; // límite de adjuntos de FormSubmit
+  var MAX_BYTES = 10 * 1024 * 1024; // también lo revisan nginx y el servidor
   var EXTENSIONES = { stl: 1, obj: 1, '3mf': 1, step: 1, stp: 1 };
 
   function nombreArchivoSeguro(nombre) {

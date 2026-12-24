@@ -57,7 +57,7 @@ instalar_nginx() {
 instalar_app() {
   id ep3d-web >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin ep3d-web
   install -d -o root -g root -m 0755 /opt/easyprint3d /opt/easyprint3d/app
-  install -o root -g root -m 0644 "$AQUI"/app/*.js "$AQUI/../assets/js/pedido-codigo.js" /opt/easyprint3d/app/
+  install -o root -g root -m 0644 "$AQUI"/app/*.js "$AQUI/../assets/js/pedido-codigo.js" "$AQUI/../assets/js/seguridad.js" /opt/easyprint3d/app/
   install -o root -g root -m 0644 "$AQUI/systemd/easyprint3d-web.service" /etc/systemd/system/
   systemctl daemon-reload
   systemctl enable easyprint3d-web >/dev/null 2>&1

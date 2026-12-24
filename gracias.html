@@ -6,16 +6,16 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
-  <link rel="stylesheet" href="assets/css/site.css?v=2026122417">
-  <script src="assets/js/mantenimiento.js?v=2026122417"></script>
-  <script src="assets/js/filamento.js?v=2026122417"></script>
-  <script src="assets/js/seguridad.js?v=2026122417"></script>
-  <script src="assets/js/pedido-codigo.js?v=2026122417" defer></script>
-  <script src="assets/js/gracias.js?v=2026122417" defer></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=2026122418">
+  <script src="assets/js/mantenimiento.js?v=2026122418"></script>
+  <script src="assets/js/filamento.js?v=2026122418"></script>
+  <script src="assets/js/seguridad.js?v=2026122418"></script>
+  <script src="assets/js/pedido-codigo.js?v=2026122418" defer></script>
+  <script src="assets/js/gracias.js?v=2026122418" defer></script>
   <meta name="robots" content="noindex">
   <title>Recibimos tu cotización | EasyPrint 3D</title>
-  <script src="assets/js/visitas.js?v=2026122417" defer></script>
-  <script src="assets/js/pieza.js?v=2026122417" defer></script>
+  <script src="assets/js/visitas.js?v=2026122418" defer></script>
+  <script src="assets/js/pieza.js?v=2026122418" defer></script>
 </head>
 <body>
   <div class="mensaje-pagina">
@@ -23,12 +23,12 @@
     <main class="contenedor mensaje-pagina__caja">
       <div class="mensaje-pagina__texto">
         <h1>Ya la tenemos</h1>
-        <p>Vamos a revisar tu pieza y te escribimos en menos de un día hábil con el valor final y cómo pagar. Si no ves el correo, mira en no deseados.</p>
+        <p id="gracias-texto">Vamos a revisar tu pieza y te escribimos en menos de un día hábil con el valor final y cómo pagar. Si no ves el correo, mira en no deseados.</p>
         <div class="codigo-pedido" id="codigo-caja" hidden>
           <span>Guarda tu código</span><strong id="codigo-valor"></strong>
           <div class="acciones"><button class="boton boton--peq" type="button" id="codigo-copiar">Copiar código</button><a class="boton boton--borde boton--peq" id="codigo-enlace" href="pedido.html">Ver mi pedido</a></div>
         </div>
-        <div class="acciones"><a class="boton" href="cotizar.html">Cotizar otra pieza</a><a class="boton boton--borde" href="index.html">Ir al inicio</a></div>
+        <div class="acciones"><a class="boton boton--fil" id="gracias-cuenta" href="mi-cuenta.html" hidden>Crear mi cuenta</a><a class="boton" href="cotizar.html">Cotizar otra pieza</a><a class="boton boton--borde" href="index.html">Ir al inicio</a></div>
       </div>
       <div class="taller"><canvas id="pieza" role="img" aria-label="Pieza 3D imprimiéndose capa por capa"></canvas></div>
     </main>

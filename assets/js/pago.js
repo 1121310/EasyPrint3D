@@ -16,10 +16,10 @@
   // Lo que ve el cliente desde que se confirma su cotización
   function tarjeta(p, recargar) {
     var caja = el('div', { 'class': 'pago' }), g = p.pago, id = p.codigo.toLowerCase();
-    if (g.estado === 'avisado') return caja; // ya envió el comprobante: el título del pedido lo cuenta
+    if (g.estado === 'avisado') return caja; // ya avisó: el título del pedido lo cuenta
     if (g.estado === 'rechazado') {
       var no = el('div', { 'class': 'pago__no', role: 'status' });
-      no.appendChild(el('strong', null, 'Tu pago no nos ha llegado')); no.appendChild(el('p', null, g.motivo || 'Revisa en tu banco si salió y envíanos otra vez el comprobante.'));
+      no.appendChild(el('strong', null, 'Tu pago no nos ha llegado')); no.appendChild(el('p', null, g.motivo || 'Revisa en tu banco si salió y avísanos otra vez.'));
       caja.appendChild(no);
     }
     var cuerpo = el('div', { 'class': 'pago__cuerpo' }), qr = el('div', { 'class': 'pago__qr' }), im = el('img', { alt: 'Código QR de Bre-B para pagar' }), datos = el('div', { 'class': 'pago__datos' }), error = el('p', { 'class': 'mensaje', role: 'alert' });
@@ -36,20 +36,19 @@
       return foto('pago/qr?codigo=' + p.codigo).then(function (u) { var b = el('a', { 'class': 'enlace-boton', download: 'qr-easyprint3d.jpg' }, 'Guardar el QR'); im.src = u; im.hidden = false; b.href = u; qr.appendChild(b); });
     }).catch(function (e) { error.textContent = e.datos && e.datos.huellaNueva ? 'No pudimos abrir el pago de forma segura. No pagues y escríbenos.' : e.message; });
 
-    var elegida = null, f = el('form', { 'class': 'pago__form', novalidate: '' }), entrada = el('input', { type: 'file', accept: 'image/*', id: 'comprobante-' + id }), marco = el('label', { 'class': 'pago__foto', 'for': 'comprobante-' + id }), mini = el('img', { alt: '' }), rot = el('span', null, 'Elegir la foto del comprobante');
+    var elegida = null, f = el('form', { 'class': 'pago__form', novalidate: '' }), entrada = el('input', { type: 'file', accept: 'image/*', id: 'comprobante-' + id }), marco = el('label', { 'class': 'pago__foto', 'for': 'comprobante-' + id }), mini = el('img', { alt: '' }), rot = el('span', null, 'Subir la foto del comprobante');
     var nota = el('input', { type: 'text', maxlength: '200', id: 'nota-' + id, autocomplete: 'off' }), campo = el('div', { 'class': 'campo' }), et = el('label', { 'for': 'nota-' + id }, 'Mensaje '), ir = el('button', { type: 'submit', 'class': 'boton' }, 'Confirmar mi pago'), m = el('p', { 'class': 'mensaje', role: 'alert' });
     entrada.className = 'solo-lectores'; mini.hidden = true; marco.appendChild(mini); marco.appendChild(rot);
     et.appendChild(el('span', { 'class': 'opcional' }, '(opcional)')); campo.appendChild(et); campo.appendChild(nota);
-    [el('h3', null, '¿Ya pagaste?'), entrada, marco, campo, m, ir].forEach(function (n) { f.appendChild(n); });
+    [el('h3', null, '¿Ya pagaste?'), el('p', null, 'Si subes la foto del comprobante, verificamos tu pago más rápido. No es obligatoria.'), entrada, marco, campo, m, ir].forEach(function (n) { f.appendChild(n); });
     entrada.addEventListener('change', function () {
       var a = entrada.files[0]; if (!a) return;
       m.textContent = ''; reducir(a).then(function (j) { elegida = j; if (mini.src) URL.revokeObjectURL(mini.src); mini.src = URL.createObjectURL(j); mini.hidden = false; rot.textContent = 'Cambiar la foto'; f.setAttribute('data-lista', 'true'); }, function (e) { elegida = null; m.textContent = e.message; });
     });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!elegida) { m.textContent = 'Falta la foto del comprobante.'; entrada.focus(); return; }
       ir.disabled = true; ir.textContent = 'Enviando…'; m.textContent = '';
-      A.subir('pago/avisar?codigo=' + p.codigo + '&valor=' + g.valor + '&nota=' + encodeURIComponent(nota.value.trim()), elegida).then(recargar)
+      A.subir('pago/avisar?codigo=' + p.codigo + '&valor=' + g.valor + '&nota=' + encodeURIComponent(nota.value.trim()), elegida || new Blob([])).then(recargar)
         .catch(function (err) { m.textContent = err.message; ir.disabled = false; ir.textContent = 'Confirmar mi pago'; });
     });
     caja.appendChild(f);

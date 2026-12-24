@@ -63,7 +63,7 @@
     cabeza.appendChild(el('span', { 'class': 'pedido__fecha' }, 'Desde el ' + fechaBogota.format(new Date(p.creado))));
     cuerpo.appendChild(cabeza);
     var cobro = p.estado === 'recibido' && p.pago, dice = !cobro ? PASOS[p.estado] || PASOS.recibido
-      : cobro.estado === 'avisado' ? ['Estamos revisando tu pago', 'Recibimos tu comprobante. Aquí verás cuando lo confirmemos.'] : ['Tu pieza cuesta ' + window.EPPago.pesos(cobro.valor), 'Ya revisamos tu archivo. Escanea el QR desde la app de tu banco o copia la llave.'];
+      : cobro.estado === 'avisado' ? ['Estamos revisando tu pago', 'Recibimos tu aviso. Aquí verás cuando lo confirmemos.'] : ['Tu pieza cuesta ' + window.EPPago.pesos(cobro.valor), 'Ya revisamos tu archivo. Escanea el QR desde la app de tu banco o copia la llave.'];
     cuerpo.appendChild(el('h2', { 'class': 'pedido__titulo' }, dice[0]));
     cuerpo.appendChild(el('p', { 'class': 'pedido__texto' }, dice[1]));
     if (cobro && cobro.estado !== 'avisado') cuerpo.appendChild(window.EPPago.tarjeta(p, cargarPedidos));
@@ -397,6 +397,9 @@
     }
     verSeccion();
     $('contenido').setAttribute('aria-busy', 'false');
-    return Promise.all([cargarPedidos(), cargarSesiones()]);
+    // Cotizó sin cuenta y la acaba de crear: el pedido se agrega solo
+    var suelto = null; try { suelto = sessionStorage.getItem('ep3d_vincular'); sessionStorage.removeItem('ep3d_vincular'); } catch (x) { /* nada */ }
+    var antes = suelto && P.normalizar(suelto) ? A.post('pedidos/vincular', { codigo: suelto }).catch(function () { /* se agrega a mano */ }) : Promise.resolve();
+    return antes.then(function () { return Promise.all([cargarPedidos(), cargarSesiones()]); });
   }).catch(fallo);
 })();
