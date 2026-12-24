@@ -5,37 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formsubmit.co; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>EasyPrint 3D | Impresión 3D de alta calidad con envíos a todo Colombia</title>
-  <meta name="description" content="Impresión 3D en PLA, PETG, ABS y TPU con acabado de alta calidad. Cotiza al instante subiendo tu archivo STL y recibe tu pieza en cualquier departamento de Colombia.">
+  <title>EasyPrint 3D | Impresión 3D en Bogotá</title>
+  <meta name="description" content="Sube tu archivo y mira el precio de tu impresión 3D al instante. PLA, PETG, ABS y TPU, con entrega en Bogotá y envíos al resto de Colombia.">
   <meta property="og:title" content="EasyPrint 3D | Impresión 3D con envíos a todo Colombia">
   <meta property="og:description" content="Sube tu archivo, mira el precio al instante y recibe tu pieza en casa.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/media/trabajo-1.jpg">
-  <meta name="theme-color" content="#E8EBEE">
+  <meta name="theme-color" content="#FFC21A">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
-  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css">
-  <script src="assets/js/mantenimiento.js"></script>
-  <script src="assets/js/seguridad.js"></script>
-  <script src="assets/js/config.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
-  <script src="assets/js/bogota-ruta.js" defer></script>
-  <script src="assets/js/mapa-bogota.js" defer></script>
-  <script src="assets/js/visitas.js" defer></script>
+  <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261224">
+  <script src="assets/js/mantenimiento.js?v=20261224"></script>
+  <script src="assets/js/filamento.js?v=20261224"></script>
+  <script src="assets/js/seguridad.js?v=20261224"></script>
+  <script src="assets/js/config.js?v=20261224" defer></script>
+  <script src="assets/js/main.js?v=20261224" defer></script>
+  <script src="assets/js/bogota-ruta.js?v=20261224" defer></script>
+  <script src="assets/js/mapa-bogota.js?v=20261224" defer></script>
+  <script src="assets/js/visitas.js?v=20261224" defer></script>
+  <script src="assets/js/pieza.js?v=20261224" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
 
-  <header class="barra">
+  <header class="barra barra--fil">
     <div class="contenedor barra__fila">
-      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
-        <img src="assets/img/logo.png" alt="" width="30" height="36">
-        <span>EasyPrint 3D</span>
-      </a>
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio"><img src="assets/img/logo.png" alt="" width="28" height="33"><span>EasyPrint 3D</span></a>
       <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <ul class="menu" id="menu">
         <li><a href="#materiales">Materiales</a></li>
-        <li><a href="#guia">Prepara tu archivo</a></li>
         <li><a href="#envios">Envíos</a></li>
         <li><a href="pedido.html">Ver mi pedido</a></li>
         <li><a href="cuenta.html">Mi cuenta</a></li>
@@ -47,244 +45,145 @@
   <main id="contenido">
     <section class="portada" aria-labelledby="titulo-portada">
       <div class="contenedor portada__grid">
-        <div>
-          <h1 id="titulo-portada" class="impreso">
-            <span class="impreso__texto">Impresión 3D de alta calidad, con envío a todo Colombia</span>
-            <span class="impreso__boquilla" aria-hidden="true"></span>
-          </h1>
-          <p class="portada__texto">Sube tu modelo, elige material y acabado, y mira el precio al instante. Imprimimos en Bogotá, revisamos cada pieza a mano y la enviamos a tu ciudad.</p>
+        <div class="portada__texto">
+          <h1 id="titulo-portada">Se rompió, se perdió o no existe. <span>Lo imprimimos.</span></h1>
+          <p>Sube tu archivo y mira el precio antes de escribirnos. Imprimimos en Bogotá y te lo llevamos a la puerta.</p>
           <div class="portada__acciones">
-            <a class="boton" href="cotizar.html">Cotizar mi pieza</a>
-            <a class="boton boton--borde" href="#materiales">Ver materiales</a>
+            <a class="boton" href="cotizar.html">Subir mi archivo</a>
+            <a class="boton boton--borde" href="cotizar.html#medidas">No tengo archivo</a>
           </div>
         </div>
-        <figure class="portada__video">
-          <video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/media/trabajo-2.jpg" aria-label="Impresora 3D fabricando una pieza">
-            <source src="assets/media/trabajo-2.mp4" type="video/mp4">
-          </video>
-          <figcaption>Una pieza en impresión en nuestro taller</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="datos" aria-label="Lo esencial">
-      <div class="contenedor">
-        <ul class="datos__lista">
-          <li><strong>Envíos a los 32 departamentos</strong><span>En Bogotá ves el precio al instante. Para el resto del país te cotizamos el envío.</span></li>
-          <li><strong>Precio al instante</strong><span>Leemos tu STL en el navegador: el archivo no sale de tu equipo hasta que lo envías.</span></li>
-          <li><strong>Entregas rápidas en Bogotá</strong><span>Apenas tu pieza está lista, sale desde el centro hacia tu casa.</span></li>
-        </ul>
+        <div class="taller">
+          <canvas id="pieza" role="img" aria-label="Pieza 3D imprimiéndose capa por capa. Arrástrala para girarla."></canvas>
+          <div class="taller__mandos">
+            <label class="taller__capa"><output id="capa-texto">Capa 1</output><input type="range" id="capa" min="10" max="1000" value="40" aria-label="Avanzar o devolver la impresión"></label>
+            <div class="carretes" data-carretes role="group" aria-label="Color del filamento"></div>
+            <div class="taller__piezas" role="group" aria-label="Pieza">
+              <button type="button" data-pieza="florero" aria-pressed="true">Florero</button>
+              <button type="button" data-pieza="lampara" aria-pressed="false">Lámpara</button>
+              <button type="button" data-pieza="maceta" aria-pressed="false">Maceta</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
     <section class="seccion" id="materiales" aria-labelledby="titulo-materiales">
       <div class="contenedor">
-        <div class="seccion__cabeza">
-          <h2 id="titulo-materiales">Elige el material según el uso de tu pieza</h2>
-          <p>Si no sabes cuál te sirve, cuéntanos para qué es la pieza en el cotizador y te recomendamos uno antes de imprimir.</p>
-        </div>
-        <div class="tabla-scroll" tabindex="0" role="region" aria-label="Tabla de materiales">
-          <table class="tabla">
-            <thead>
-              <tr><th scope="col">Material</th><th scope="col">Ideal para</th><th scope="col">Resistencia al calor</th><th scope="col">Acabado</th><th scope="col">Precio</th></tr>
-            </thead>
-            <tbody id="tabla-materiales"></tbody>
-          </table>
-        </div>
-        <noscript><p class="nota">Activa JavaScript para ver los precios actualizados.</p></noscript>
-        <p class="nota">El precio por gramo es la base del cálculo. El cotizador suma el tiempo de máquina, la calidad de capa y el acabado que elijas.</p>
+        <h2 id="titulo-materiales">Cuatro plásticos, cuatro aguantes</h2>
+        <p class="entrada">Entre más largo el cordón, más calor resiste la pieza sin deformarse. Toca uno para cotizar con él.</p>
+        <div class="materiales" id="materiales-lista"></div>
+        <p class="nota">El precio por gramo es el punto de partida. El cotizador suma el tiempo de máquina, la calidad y el acabado.</p>
+        <noscript><p class="nota">Activa JavaScript para ver los precios.</p></noscript>
       </div>
     </section>
 
-    <section class="seccion seccion--papel" id="elegir" aria-labelledby="titulo-elegir">
-      <div class="contenedor elegir">
-        <div>
-          <h2 id="titulo-elegir">¿No sabes qué material pedir?</h2>
-          <p class="elegir__intro">Responde tres preguntas y te decimos cuál usar.</p>
-        </div>
-        <form class="elegir__form" id="elegir-form" novalidate>
-          <fieldset class="pregunta">
-            <legend>¿Dónde va a estar la pieza?</legend>
-            <div class="fichas">
-              <label class="ficha"><input type="radio" name="lugar" value="interior" checked><span>Bajo techo</span></label>
-              <label class="ficha"><input type="radio" name="lugar" value="exterior"><span>Al sol o la lluvia</span></label>
-              <label class="ficha"><input type="radio" name="lugar" value="calor"><span>Cerca de calor: carro, motor, cocina</span></label>
-            </div>
-          </fieldset>
-          <fieldset class="pregunta">
-            <legend>¿Tiene que doblarse o amortiguar golpes?</legend>
-            <div class="fichas">
-              <label class="ficha"><input type="radio" name="flexible" value="no" checked><span>No, debe ser rígida</span></label>
-              <label class="ficha"><input type="radio" name="flexible" value="si"><span>Sí, flexible</span></label>
-            </div>
-          </fieldset>
-          <fieldset class="pregunta">
-            <legend>¿Qué te importa más?</legend>
-            <div class="fichas">
-              <label class="ficha"><input type="radio" name="prioridad" value="vista" checked><span>Que se vea bien</span></label>
-              <label class="ficha"><input type="radio" name="prioridad" value="uso"><span>Que aguante uso diario</span></label>
-              <label class="ficha"><input type="radio" name="prioridad" value="precio"><span>El menor precio</span></label>
-            </div>
-          </fieldset>
-        </form>
-        <div class="recomendacion" id="recomendacion" aria-live="polite">
-          <span class="recomendacion__etiqueta">Te recomendamos</span>
-          <p class="recomendacion__material" id="rec-material">PLA</p>
-          <p id="rec-razon">Es el material con mejor detalle y el más económico para piezas que no van a estar al sol ni al calor.</p>
-          <a class="boton" id="rec-boton" href="cotizar.html?material=pla">Cotizar en PLA</a>
-        </div>
-      </div>
-    </section>
-
-    <section class="seccion seccion--tinta" id="proceso" aria-labelledby="titulo-proceso">
+    <section class="seccion seccion--negra" id="elegir" aria-labelledby="titulo-elegir">
       <div class="contenedor">
-        <div class="seccion__cabeza">
-          <h2 id="titulo-proceso">De tu archivo a tu puerta</h2>
-          <p>Sin cuentas ni registros. Todo el pedido se resuelve en cuatro pasos, y en cualquier momento puedes <a class="enlace-claro" href="pedido.html">ver en qué va tu pedido</a> con el código que te llega al correo.</p>
+        <h2 id="titulo-elegir" class="solo-lectores">Encuentra tu material</h2>
+        <form id="elegir-form" novalidate>
+          <p class="frase">Mi pieza va a estar
+            <select name="lugar" aria-label="Dónde va a estar"><option value="interior">bajo techo</option><option value="exterior">al sol y al agua</option><option value="calor">cerca del calor</option></select>,
+            tiene que ser
+            <select name="flexible" aria-label="Rígida o flexible"><option value="no">rígida</option><option value="si">flexible</option></select>
+            y sobre todo quiero que
+            <select name="prioridad" aria-label="Qué importa más"><option value="vista">se vea bien</option><option value="uso">aguante uso diario</option><option value="precio">cueste poco</option></select>.</p>
+        </form>
+        <div class="veredicto" id="recomendacion" aria-live="polite">
+          <p class="veredicto__material" id="rec-material">PLA</p>
+          <div><p id="rec-razon"></p><a class="boton boton--fil" id="rec-boton" href="cotizar.html?material=pla">Cotizar en PLA</a></div>
         </div>
-        <ol class="pasos">
-          <li><h3>Cotiza en línea</h3><p>Sube tu STL o escribe las medidas. Ves el precio de la pieza y del envío al momento.</p></li>
-          <li><h3>Confirmamos contigo</h3><p>Revisamos el archivo, te escribimos con el valor final y los medios de pago.</p></li>
-          <li><h3>Imprimimos y revisamos</h3><p>Retiramos soportes, aplicamos el acabado y verificamos medidas antes de empacar.</p></li>
-          <li><h3>Enviamos a tu ciudad</h3><p>Te compartimos la guía de la transportadora para que sigas tu paquete.</p></li>
+      </div>
+    </section>
+
+    <section class="seccion seccion--fil" id="proceso" aria-labelledby="titulo-proceso">
+      <div class="contenedor">
+        <h2 id="titulo-proceso">Del archivo a la puerta, sin perder el hilo</h2>
+        <ol class="hilo" id="hilo">
+          <li><svg viewBox="0 0 300 170" aria-hidden="true"><path pathLength="1" d="M4 150H96V44q0-10 10-10h62l38 38v78q0 0-10 0h-90M168 34v38h38M206 150H300"/></svg><div><h3>Subes tu archivo</h3><p>Ves el precio ahí mismo. Si no tienes modelo, escribe las medidas y cuéntanos qué necesitas.</p></div></li>
+          <li><svg viewBox="0 0 300 170" aria-hidden="true"><path pathLength="1" d="M0 150H118L172 108A44 44 0 1 0 150 118A44 44 0 0 0 172 108L212 150H300"/></svg><div><h3>Lo revisamos</h3><p>Una persona abre el modelo, busca lo que podría fallar y te escribe con el valor final. Ahí pagas.</p></div></li>
+          <li><svg viewBox="0 0 300 170" aria-hidden="true"><path pathLength="1" d="M0 150H205q12 0 12-11t-12-11H110q-12 0-12-11t12-11h82q12 0 12-11t-12-11H122q-12 0-12-11t12-11h44M160 62V30M140 30h40M217 150H300"/></svg><div><h3>Lo imprimimos</h3><p>Al salir de la máquina quitamos soportes, damos el acabado y medimos la pieza.</p></div></li>
+          <li><svg viewBox="0 0 300 170" aria-hidden="true"><path pathLength="1" d="M0 150H90V78L150 34L210 78V150H172V112H130V150H210H262"/></svg><div><h3>Te llega</h3><p>Recibes un código para ver en qué va. Si sale por transportadora, también el número de guía.</p></div></li>
         </ol>
+        <figure class="video-taller">
+          <video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/media/trabajo-1.jpg" aria-label="Impresora 3D fabricando una pieza"><source src="assets/media/trabajo-1.mp4" type="video/mp4"></video>
+          <figcaption>Esta es nuestra máquina, en pleno trabajo.</figcaption>
+        </figure>
       </div>
     </section>
 
     <section class="seccion" id="guia" aria-labelledby="titulo-guia">
       <div class="contenedor">
-        <div class="seccion__cabeza">
-          <h2 id="titulo-guia">Prepara tu archivo para que salga perfecto</h2>
-          <p>Seis reglas de diseño que usamos en el taller. Si las cumples, tu pieza sale bien a la primera y sin costos de corrección.</p>
-        </div>
-        <ul class="consejos">
-          <li class="consejo">
-            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><rect x="34" y="18" width="14" height="60" class="d-relleno"/><rect x="112" y="18" width="14" height="60" class="d-relleno"/><path d="M34 86h14M34 82v8M48 82v8" class="d-acento"/><text x="41" y="12" class="d-texto" text-anchor="middle">1,2 mm</text><path d="M48 78h64" class="d-trazo"/></svg>
-            <h3>Paredes de 1,2 mm o más</h3>
-            <p>Las paredes más delgadas salen frágiles o no se imprimen. Para piezas que llevan carga, usa 2 mm.</p>
-          </li>
-          <li class="consejo">
-            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><path d="M30 82h40V40l50-30" class="d-trazo"/><path d="M70 82V40l34-0" class="d-relleno"/><path d="M70 40l40 0" class="d-trazo"/><path d="M70 40l30-30" class="d-acento"/><path d="M70 60a20 20 0 0 1 14-34" class="d-acento"/><text x="96" y="58" class="d-texto">45°</text></svg>
-            <h3>Voladizos de hasta 45°</h3>
-            <p>Lo que sobresale con más inclinación necesita soportes, que dejan marcas. Si puedes, diseña con chaflanes en lugar de techos planos.</p>
-          </li>
-          <li class="consejo">
-            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><rect x="40" y="30" width="80" height="50" class="d-trazo"/><rect x="66" y="12" width="28" height="68" class="d-relleno"/><path d="M62 30v50M98 30v50" class="d-acento"/><text x="80" y="94" class="d-texto" text-anchor="middle">0,3 mm por lado</text></svg>
-            <h3>Holgura de 0,3 mm para encajes</h3>
-            <p>Si dos piezas deben ensamblar, deja ese espacio entre ellas. Sin holgura no van a entrar.</p>
-          </li>
-          <li class="consejo">
-            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><rect x="20" y="58" width="120" height="22" class="d-relleno"/><rect x="34" y="40" width="16" height="18" class="d-relleno"/><rect x="58" y="40" width="10" height="18" class="d-relleno"/><rect x="76" y="40" width="22" height="18" class="d-relleno"/><rect x="106" y="40" width="10" height="18" class="d-relleno"/><path d="M144 58v-24M140 58h8M140 34h8" class="d-acento"/><text x="150" y="30" class="d-texto" text-anchor="end">0,6 mm</text></svg>
-            <h3>Texto y detalles de 0,6 mm</h3>
-            <p>Es el relieve mínimo que se lee bien. Para letras, usa un tamaño de 8 mm de alto o más.</p>
-          </li>
-          <li class="consejo">
-            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><path d="M14 60h132v22H14z" class="d-trazo"/><path d="M24 60v10M34 60v6M44 60v6M54 60v6M64 60v10M74 60v6M84 60v6M94 60v6M104 60v10M114 60v6M124 60v6M134 60v6" class="d-trazo"/><text x="80" y="44" class="d-texto" text-anchor="middle">mm</text><path d="M60 30h40" class="d-acento"/></svg>
-            <h3>Exporta en milímetros</h3>
-            <p>Si tu programa trabaja en metros o pulgadas, la pieza llega del tamaño equivocado. El cotizador te avisa si la medida no tiene sentido.</p>
-          </li>
-          <li class="consejo">
-            <svg class="consejo__dibujo" viewBox="0 0 160 96" aria-hidden="true" focusable="false"><path d="M50 30l30-14 30 14v36l-30 14-30-14z" class="d-relleno"/><path d="M50 30l30 14 30-14M80 44v36" class="d-trazo"/><path d="M112 18l8 8 16-16" class="d-acento"/></svg>
-            <h3>Un sólido cerrado</h3>
-            <p>El modelo debe ser una sola malla sin huecos. En piezas de más de 22 × 22 × 25 cm, las dividimos en partes que encajan.</p>
-          </li>
+        <h2 id="titulo-guia">Seis medidas que salvan una impresión</h2>
+        <p class="entrada">Si tu modelo las cumple, casi siempre sale bien a la primera.</p>
+        <ul class="reglas">
+          <li class="regla"><svg viewBox="0 0 240 150" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path class="r-pieza" d="M20 26V130H190V26"/><path class="r-fil" d="M36 26V114H174V26"/><path class="r-cota" d="M14 10H42M14 4V16M42 4V16"/></svg><p class="regla__medida">1,2 mm</p><h3>La pared más delgada</h3><p>Menos que eso sale frágil o no sale. Si la pieza va a cargar peso, dale 2 mm.</p></li>
+          <li class="regla"><svg viewBox="0 0 240 150" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path class="r-pieza" d="M24 130H90V96L172 14"/><path class="r-fil" d="M90 34A62 62 0 0 1 134 52"/><path class="r-cota" d="M90 96V14"/></svg><p class="regla__medida">45°</p><h3>Lo máximo en el aire</h3><p>Lo que se incline más necesita soportes, y los soportes dejan marca. Un chaflán lo evita.</p></li>
+          <li class="regla"><svg viewBox="0 0 240 150" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path class="r-pieza" d="M20 60H72V130H138V60H190"/><path class="r-pieza r-lleno" d="M88 14H122V112H88Z"/><path class="r-fil" d="M80 66V120M130 66V120" stroke-width="5"/></svg><p class="regla__medida">0,3 mm</p><h3>El aire entre dos piezas</h3><p>Déjalo a cada lado en todo lo que encaje. Sin esa holgura, no entra.</p></li>
+          <li class="regla"><svg viewBox="0 0 240 150" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path class="r-pieza r-lleno" d="M20 100H190V130H20Z"/><path class="r-fil" d="M76 66H44V88H76M44 77H70M102 88V66H128V78H102M150 66H176V88H150M156 77H176"/><path class="r-cota" d="M212 62V94M206 62H218M206 94H218"/></svg><p class="regla__medida">0,6 mm</p><h3>El relieve que sí se lee</h3><p>Para letras y logos. Y que cada letra mida al menos 8 mm de alto.</p></li>
+          <li class="regla"><svg viewBox="0 0 240 150" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path class="r-pieza" d="M20 130V70L80 40L140 70V130L80 146L20 130M20 70L80 92L140 70M80 92V146"/><path class="r-fil" d="M170 40V136"/><path class="r-cota" d="M160 34H180M160 142H180"/></svg><p class="regla__medida">22 × 22 × 25 cm</p><h3>Lo más grande de una sola vez</h3><p>Si tu pieza es mayor, la partimos en secciones que encajan.</p></li>
+          <li class="regla"><svg viewBox="0 0 240 150" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path class="r-pieza" d="M20 116V34Q20 24 30 24H180Q190 24 190 34V116Q190 126 180 126H30Q20 126 20 116Z"/><path class="r-fil" d="M44 126V96M68 126V108M92 126V96M116 126V108M140 126V96M164 126V108"/></svg><p class="regla__medida">Milímetros</p><h3>La única unidad que sirve</h3><p>Un STL no dice en qué unidad está. Si lo exportas en pulgadas, llega 25 veces más chiquito.</p></li>
         </ul>
       </div>
     </section>
 
-    <section class="seccion seccion--papel" id="envios" aria-labelledby="titulo-envios">
-      <div class="contenedor">
-        <div class="seccion__cabeza">
-          <h2 id="titulo-envios">Enviamos a todo el país</h2>
-          <p>En Bogotá ves el precio al instante. Para el resto del país te cotizamos el envío por correo cuando confirmes tu pedido.</p>
-        </div>
-        <div class="express" id="express">
-          <div class="express__texto">
-            <h3>Bogotá express</h3>
-            <p>Tu pieza sale desde la Estación Universidades, en el centro, hacia tu casa. Escribe tu dirección y mira la ruta.</p>
-            <form class="ruta-form" id="ruta-form" novalidate>
-              <label for="ruta-direccion">Tu dirección en Bogotá</label>
-              <div class="rastreo__fila">
-                <input type="text" id="ruta-direccion" maxlength="80" autocomplete="street-address" spellcheck="false" placeholder="Calle 72 # 10-34" aria-describedby="ruta-error">
-                <button class="boton" type="submit">Trazar ruta</button>
-              </div>
-              <span class="campo__error" id="ruta-error" role="alert"></span>
-            </form>
-
-            <div class="ruta-resultado" id="ruta-resultado" aria-live="polite" hidden>
-              <p class="ruta-resultado__destino" id="ruta-destino"></p>
-              <p class="ruta-resultado__km"><output id="ruta-km">0</output> km</p>
-              <p class="ruta-resultado__vias" id="ruta-vias"></p>
-              <dl class="ruta-precios">
-                <div><dt>Estándar</dt><dd><strong data-zona-precio="bogota">$ 9.000</strong><span data-zona-dias="bogota"></span></dd></div>
-                <div><dt>Express</dt><dd><strong data-zona-precio="express">$ 16.000</strong><span data-zona-dias="express"></span></dd></div>
-              </dl>
-              <div class="ruta-resultado__acciones">
-                <a class="boton" href="cotizar.html">Cotizar con esta dirección</a>
-                <button class="boton boton--borde-claro" type="button" id="ruta-ciudad">Ver toda la ciudad</button>
-              </div>
+    <section id="envios" aria-labelledby="titulo-envios">
+      <div class="express" id="express">
+        <div class="express__texto">
+          <h2 id="titulo-envios">¿Qué tan lejos estás?</h2>
+          <p>Tu pieza sale de la Estación Universidades, en el centro. Escribe tu dirección en Bogotá y mira el camino.</p>
+          <form class="ruta-form" id="ruta-form" novalidate>
+            <label for="ruta-direccion">Tu dirección en Bogotá</label>
+            <div class="rastreo__fila">
+              <input type="text" id="ruta-direccion" maxlength="80" autocomplete="street-address" spellcheck="false" placeholder="Calle 72 # 10-34" aria-describedby="ruta-error">
+              <button class="boton boton--fil" type="submit">Ver ruta</button>
+            </div>
+            <span class="campo__error" id="ruta-error" role="alert"></span>
+          </form>
+          <div class="ruta-resultado" id="ruta-resultado" aria-live="polite" hidden>
+            <p class="ruta-resultado__destino" id="ruta-destino"></p>
+            <p class="ruta-resultado__km"><output id="ruta-km">0</output> km</p>
+            <p class="ruta-resultado__vias" id="ruta-vias"></p>
+            <dl class="ruta-precios">
+              <div><dt>Estándar</dt><dd><strong data-zona-precio="bogota">$ 9.000</strong><span data-zona-dias="bogota"></span></dd></div>
+              <div><dt>Express</dt><dd><strong data-zona-precio="express">$ 16.000</strong><span data-zona-dias="express"></span></dd></div>
+            </dl>
+            <div class="ruta-resultado__acciones">
+              <a class="boton boton--fil" href="cotizar.html">Cotizar a esta dirección</a>
+              <button class="boton boton--borde-claro" type="button" id="ruta-ciudad">Ver toda la ciudad</button>
             </div>
           </div>
-          <div class="mapa-caja">
-            <p class="mapa__insignia" id="mapa-insignia" aria-hidden="true" hidden></p>
-            <svg class="mapa" id="mapa" viewBox="-575 -830 640 1230" role="img" aria-label="Mapa de Bogotá con la Estación Universidades como punto de salida" preserveAspectRatio="xMidYMid meet"></svg>
-            <noscript><p class="nota">Activa JavaScript para ver el mapa.</p></noscript>
-          </div>
         </div>
-        <div class="zonas" id="zonas"></div>
-        <p class="nota">En Bogotá también puedes recoger tu pedido sin costo. Los tiempos dependen del tamaño de la pieza.</p>
+        <div class="mapa-caja">
+          <p class="mapa__insignia" id="mapa-insignia" aria-hidden="true" hidden></p>
+          <svg class="mapa" id="mapa" viewBox="-575 -830 640 1230" role="img" aria-label="Mapa de Bogotá con la Estación Universidades como punto de salida" preserveAspectRatio="xMidYMid meet"></svg>
+          <noscript><p class="nota">Activa JavaScript para ver el mapa.</p></noscript>
+        </div>
+      </div>
+      <div class="contenedor tarifas">
+        <div class="tarifas__intro"><h3>Lo que vale el envío</h3><p>También enviamos al resto del país, aunque todavía sin tarifa fija. Cotiza la pieza y te confirmamos el envío por correo antes de cobrarte.</p></div>
+        <div id="zonas"></div>
       </div>
     </section>
 
-    <section class="seccion" id="volumen" aria-labelledby="titulo-volumen">
+    <section class="seccion seccion--fil" id="volumen" aria-labelledby="titulo-volumen">
       <div class="contenedor volumen">
-        <div>
-          <h2 id="titulo-volumen">Más piezas, menos precio por unidad</h2>
-          <p>Para emprendimientos, colegios, universidades y empresas: repuestos, llaveros, empaques, maquetas y lotes de piezas iguales. El descuento se aplica solo en el cotizador.</p>
-          <a class="boton boton--borde" href="cotizar.html">Cotizar un lote</a>
-        </div>
+        <div><h2 id="titulo-volumen">Entre más pidas, menos vale cada una</h2><p class="entrada">Llaveros para un evento, repuestos para el taller, piezas para tu producto. El descuento se aplica solo al cotizar.</p><a class="boton" href="cotizar.html">Cotizar un lote</a></div>
         <ol class="escalones" id="escalones" aria-label="Descuentos por cantidad"></ol>
       </div>
     </section>
 
-    <section class="seccion seccion--papel" id="preguntas" aria-labelledby="titulo-preguntas">
-      <div class="contenedor">
-        <div class="seccion__cabeza">
-          <h2 id="titulo-preguntas">Preguntas frecuentes</h2>
-        </div>
+    <section class="seccion" id="preguntas" aria-labelledby="titulo-preguntas">
+      <div class="contenedor dudas">
+        <div><h2 id="titulo-preguntas">Lo que todos preguntan</h2><p class="entrada">¿Tienes otra duda? Escríbenos por <a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">Instagram</a>.</p></div>
         <div class="preguntas">
-          <details>
-            <summary>No tengo un archivo 3D. ¿Pueden diseñar la pieza?</summary>
-            <p>Sí. En el cotizador escribe las medidas aproximadas y describe la pieza; puedes adjuntar fotos o un plano. Te enviamos el valor del diseño por separado antes de empezar.</p>
-          </details>
-          <details>
-            <summary>¿Qué formatos de archivo reciben?</summary>
-            <p>STL, OBJ, 3MF y STEP, hasta 10 MB. Con STL calculamos el precio al instante; con los demás formatos usamos las medidas que escribas.</p>
-          </details>
-          <details>
-            <summary>¿El precio del cotizador es el final?</summary>
-            <p>Es un estimado muy cercano. Al revisar tu archivo te confirmamos el valor final por correo o WhatsApp antes de cobrar o imprimir.</p>
-          </details>
-          <details>
-            <summary>¿Cómo sé en qué va mi pedido?</summary>
-            <p>Al enviar la cotización te llega un correo con tu código de pedido. Escríbelo en <a href="pedido.html">Ver mi pedido</a> y verás cada etapa: pago, impresión, control de calidad y envío, con el número de guía.</p>
-          </details>
-          <details>
-            <summary>¿Cuánto tarda mi pedido?</summary>
-            <p>Depende del tamaño de la pieza: la mayoría se imprimen en 1 a 3 días hábiles. En Bogotá, con envío express, sale hacia tu casa apenas esté lista. Para el resto del país te confirmamos el tiempo de envío por correo.</p>
-          </details>
-          <details>
-            <summary>¿Mi diseño está protegido?</summary>
-            <p>Usamos tu archivo solo para imprimir tu pedido. No lo compartimos ni lo vendemos, y lo borramos cuando lo solicites.</p>
-          </details>
+          <details><summary>No tengo archivo 3D, solo la idea</summary><p>Escribe las medidas aproximadas en el cotizador y describe la pieza. Puedes contarnos si tienes fotos o un plano. El diseño se cobra aparte y te decimos cuánto antes de empezar.</p></details>
+          <details><summary>¿Qué archivos reciben?</summary><p>STL, OBJ, 3MF y STEP de hasta 10 MB. Con un STL calculamos el precio exacto del material; con los otros usamos las medidas que escribas.</p></details>
+          <details><summary>¿El precio que veo es el que pago?</summary><p>Es un estimado. Después de revisar tu archivo te confirmamos el valor final, y no cobramos ni imprimimos hasta que lo apruebes.</p></details>
+          <details><summary>¿Cuánto se demora?</summary><p>Depende del tamaño. La mayoría de piezas se imprimen en 1 a 3 días hábiles. En Bogotá, el envío express sale apenas la pieza está lista.</p></details>
+          <details><summary>¿Tengo que crear una cuenta?</summary><p>No. Al cotizar recibes un código y con él entras a <a href="pedido.html">Ver mi pedido</a>. La cuenta sirve si pides seguido: guarda tus direcciones y todos tus pedidos.</p></details>
+          <details><summary>¿Qué hacen con mi diseño?</summary><p>Lo usamos solo para imprimir tu pedido. No lo compartimos ni lo vendemos, y lo borramos cuando nos lo pidas.</p></details>
         </div>
-      </div>
-    </section>
-
-    <section class="seccion" aria-labelledby="titulo-final">
-      <div class="contenedor final">
-        <h2 id="titulo-final">¿Tienes un modelo listo? Mira cuánto cuesta.</h2>
-        <a class="boton" href="cotizar.html">Cotizar mi pieza</a>
       </div>
     </section>
   </main>
@@ -293,30 +192,30 @@
     <div class="contenedor">
       <div class="pie__grid">
         <div>
-          <p class="pie__marca"><img src="assets/img/logo.png" alt="" width="28" height="33">EasyPrint 3D</p>
-          <p>Impresión 3D desde Bogotá para toda Colombia.</p>
+          <p class="pie__frase">Un solo taller, en Bogotá, donde una persona revisa cada pieza.</p>
+          <a class="boton boton--fil" href="cotizar.html">Cotizar una pieza</a>
         </div>
-        <div>
-          <h2>Sitio</h2>
+        <div class="pie__enlaces">
           <ul>
-            <li><a href="cotizar.html">Cotizar</a></li>
+            <li><a href="index.html#materiales">Materiales</a></li>
+            <li><a href="index.html#guia">Prepara tu archivo</a></li>
+            <li><a href="index.html#envios">Envíos</a></li>
+            <li><a href="index.html#preguntas">Preguntas</a></li>
+          </ul>
+          <ul>
             <li><a href="pedido.html">Ver mi pedido</a></li>
             <li><a href="cuenta.html">Mi cuenta</a></li>
             <li><a href="privacidad.html">Tus datos</a></li>
-            <li><a href="#proceso">Cómo funciona</a></li>
-            <li><a href="#preguntas">Preguntas frecuentes</a></li>
-          </ul>
-        </div>
-        <div>
-          <h2>Contacto</h2>
-          <ul>
-            <li><a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">@imprimeeasy_3d</a></li>
+            <li><a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">Instagram</a></li>
             <li><a data-whatsapp rel="noopener noreferrer" target="_blank" href="#" hidden>WhatsApp</a></li>
-            <li><a href="cotizar.html#datos">Escríbenos desde el cotizador</a></li>
           </ul>
         </div>
       </div>
-      <p class="pie__legal">© <span data-anio>2026</span> EasyPrint3D S.A.S. Todos los derechos reservados.</p>
+      <svg class="cordon" viewBox="0 0 1200 210" aria-hidden="true" focusable="false"><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text></svg>
+      <div class="pie__base">
+        <p>© <span data-anio>2026</span> EasyPrint3D S.A.S.</p>
+        <div class="pie__filamento"><span>Cambia el filamento de la página</span><div class="carretes" data-carretes role="group" aria-label="Color de la página"></div></div>
+      </div>
     </div>
   </footer>
 </body>

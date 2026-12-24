@@ -56,14 +56,14 @@
     var actual = orden.indexOf(p.estado);
     var cancelado = p.estado === 'cancelado';
     var li = el('li', { 'class': 'pedido', 'data-estado': p.estado });
+    li.appendChild(window.EPCapas(actual + 1, orden.length));
+    var cuerpo = el('div');
     var cabeza = el('div', { 'class': 'pedido__cabeza' });
-    var t = el('div');
-    t.appendChild(el('p', { 'class': 'pedido__codigo' }, p.codigo));
-    t.appendChild(el('h2', { 'class': 'pedido__titulo' }, (PASOS[p.estado] || PASOS.recibido)[0]));
-    cabeza.appendChild(t);
+    cabeza.appendChild(el('p', { 'class': 'pedido__codigo' }, p.codigo));
     cabeza.appendChild(el('span', { 'class': 'pedido__fecha' }, 'Desde el ' + fechaBogota.format(new Date(p.creado))));
-    li.appendChild(cabeza);
-    li.appendChild(el('p', { 'class': 'pedido__texto' }, (PASOS[p.estado] || PASOS.recibido)[1]));
+    cuerpo.appendChild(cabeza);
+    cuerpo.appendChild(el('h2', { 'class': 'pedido__titulo' }, (PASOS[p.estado] || PASOS.recibido)[0]));
+    cuerpo.appendChild(el('p', { 'class': 'pedido__texto' }, (PASOS[p.estado] || PASOS.recibido)[1]));
 
     if (!cancelado) {
       var fechas = {};
@@ -72,18 +72,20 @@
       orden.forEach(function (k, i) {
         var paso = el('li', { 'data-estado': i < actual ? 'hecho' : i === actual ? 'actual' : 'pendiente' });
         if (i === actual) paso.setAttribute('aria-current', 'step');
-        paso.appendChild(el('span', { 'class': 'pedido__punto' }));
         paso.appendChild(el('span', { 'class': 'pedido__nombre' }, PASOS[k][0]));
         paso.appendChild(el('span', { 'class': 'pedido__dia' }, fechas[k] || ''));
         pasos.appendChild(paso);
       });
-      li.appendChild(pasos);
+      var det = el('details');
+      det.appendChild(el('summary', null, 'Ver etapas y fechas'));
+      det.appendChild(pasos);
+      cuerpo.appendChild(det);
     }
 
     var guia = String(p.guia || '').replace(/[^A-Za-z0-9-]/g, '');
     if (guia) {
       var g = el('div', { 'class': 'pedido__guia' });
-      g.appendChild(el('span', null, (p.transportadora || 'Transportadora') + ' · guía '));
+      g.appendChild(el('span', null, (p.transportadora || 'Transportadora') + ', guía'));
       g.appendChild(el('strong', null, guia));
       var url = TRANSPORTADORAS[String(p.transportadora || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')];
       if (url) {
@@ -96,10 +98,11 @@
         if (navigator.clipboard) navigator.clipboard.writeText(guia).then(function () { copiar.textContent = 'Copiada'; });
       });
       g.appendChild(copiar);
-      li.appendChild(g);
+      cuerpo.appendChild(g);
     }
-    if (p.nota) li.appendChild(el('p', { 'class': 'pedido__nota' }, p.nota));
-    if (p.resumen) li.appendChild(el('p', { 'class': 'pedido__resumen' }, p.resumen));
+    if (p.nota) cuerpo.appendChild(el('p', { 'class': 'pedido__nota' }, p.nota));
+    if (p.resumen) cuerpo.appendChild(el('p', { 'class': 'pedido__resumen' }, p.resumen));
+    li.appendChild(cuerpo);
     return li;
   }
 
@@ -165,7 +168,8 @@
     lista.textContent = '';
     var ok = 0;
     items.forEach(function (it) { if (it[0]) ok++; lista.appendChild(el('li', { 'data-ok': String(!!it[0]) }, it[1])); });
-    $('escudo-relleno').setAttribute('data-nivel', String(ok));
+    $('escudo-relleno').textContent = '';
+    $('escudo-relleno').appendChild(window.EPCapas(ok, 4));
     $('escudo-titulo').textContent = ok === 4 ? 'Protección máxima' : ok === 3 ? 'Protección alta' : 'Protección básica';
   }
 
@@ -256,7 +260,7 @@
       r.sesiones.forEach(function (s) {
         var li = el('li', { 'class': 'sesion' + (s.actual ? ' sesion--actual' : '') });
         li.appendChild(el('strong', null, nombreAgente(s.agente) + (s.actual ? ' (esta)' : '')));
-        li.appendChild(el('span', null, 'Red ' + s.ip + ' · activa ' + fechaHora.format(new Date(s.vista))));
+        li.appendChild(el('span', null, 'Red ' + s.ip + ', activa ' + fechaHora.format(new Date(s.vista))));
         lista.appendChild(li);
       });
       $('cerrar-otras').hidden = r.sesiones.length < 2;

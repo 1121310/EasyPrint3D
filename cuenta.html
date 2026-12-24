@@ -8,28 +8,27 @@
   <meta name="robots" content="noindex">
   <title>Entrar o crear cuenta | EasyPrint 3D</title>
   <meta name="description" content="Entra a tu cuenta de EasyPrint 3D para ver tus pedidos y envíos.">
-  <meta name="theme-color" content="#14181D">
+  <meta name="theme-color" content="#FFC21A">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
-  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css">
-  <link rel="stylesheet" href="assets/css/cuenta.css">
-  <script src="assets/js/mantenimiento.js"></script>
-  <script src="assets/js/seguridad.js"></script>
-  <script src="assets/js/config.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
-  <script src="assets/js/api.js" defer></script>
-  <script src="assets/js/cuenta.js" defer></script>
-  <script src="assets/js/visitas.js" defer></script>
+  <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261224">
+  <link rel="stylesheet" href="assets/css/cuenta.css?v=20261224">
+  <script src="assets/js/mantenimiento.js?v=20261224"></script>
+  <script src="assets/js/filamento.js?v=20261224"></script>
+  <script src="assets/js/seguridad.js?v=20261224"></script>
+  <script src="assets/js/config.js?v=20261224" defer></script>
+  <script src="assets/js/main.js?v=20261224" defer></script>
+  <script src="assets/js/api.js?v=20261224" defer></script>
+  <script src="assets/js/cuenta.js?v=20261224" defer></script>
+  <script src="assets/js/visitas.js?v=20261224" defer></script>
+  <script src="assets/js/pieza.js?v=20261224" defer></script>
 </head>
 <body class="pagina-cuenta">
   <a class="salto" href="#formularios">Saltar al formulario</a>
 
-  <header class="barra">
+  <header class="barra barra--fil">
     <div class="contenedor barra__fila">
-      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
-        <img src="assets/img/logo.png" alt="" width="30" height="36">
-        <span>EasyPrint 3D</span>
-      </a>
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio"><img src="assets/img/logo.png" alt="" width="28" height="33"><span>EasyPrint 3D</span></a>
       <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <ul class="menu" id="menu">
         <li><a href="index.html#materiales">Materiales</a></li>
@@ -43,22 +42,9 @@
 
   <main class="acceso">
     <section class="acceso__lado" aria-labelledby="lado-titulo">
-      <div class="capas" aria-hidden="true">
-        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-      </div>
-      <div class="acceso__lado-texto">
-        <h1 id="lado-titulo">Tus piezas, capa por capa</h1>
-        <ul class="acceso__beneficios">
-          <li>Mira en qué va cada pedido y el número de guía de tu envío.</li>
-          <li>Tus datos de envío quedan listos para la próxima cotización.</li>
-          <li>Todos tus códigos de pedido en un solo lugar.</li>
-        </ul>
-        <p class="acceso__sello">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-          Tu contraseña nunca se guarda en texto y tus datos quedan cifrados con AES-256.
-        </p>
-      </div>
+      <h1 id="lado-titulo">Tus piezas en un solo lugar</h1>
+      <div class="taller"><canvas id="pieza" role="img" aria-label="Pieza 3D imprimiéndose capa por capa"></canvas></div>
+      <p>Todos tus pedidos con su guía de envío, y tu dirección lista para la próxima. Guardamos tus datos cifrados.</p>
     </section>
 
     <section class="acceso__panel" id="formularios" aria-label="Entrar o crear cuenta">
@@ -123,7 +109,7 @@
               <button type="button" class="clave__ver" aria-controls="registro-clave" aria-pressed="false">Mostrar</button>
             </div>
             <div class="fuerza" aria-hidden="true"><span id="fuerza-barra"></span></div>
-            <span class="campo__pista" id="fuerza-texto" aria-live="polite">Usa una frase que recuerdes, por ejemplo tres palabras y un número.</span>
+            <span class="campo__pista" id="fuerza-texto" aria-live="polite">Tres palabras y un número funcionan muy bien.</span>
             <ul class="requisitos" id="requisitos">
               <li data-req="largo">Al menos 12 caracteres</li>
               <li data-req="variedad">Mezcla letras, números o símbolos</li>

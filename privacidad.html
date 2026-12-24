@@ -7,29 +7,25 @@
   <meta name="referrer" content="no-referrer">
   <title>Tus datos | EasyPrint 3D</title>
   <meta name="description" content="Qué datos guarda EasyPrint 3D, para qué y cómo borrarlos.">
-  <meta name="theme-color" content="#E8EBEE">
+  <meta name="theme-color" content="#FFC21A">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
-  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css">
-  <link rel="stylesheet" href="assets/css/cuenta.css">
-  <script src="assets/js/mantenimiento.js"></script>
-  <script src="assets/js/seguridad.js"></script>
-  <script src="assets/js/config.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
+  <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261224">
+  <script src="assets/js/mantenimiento.js?v=20261224"></script>
+  <script src="assets/js/filamento.js?v=20261224"></script>
+  <script src="assets/js/seguridad.js?v=20261224"></script>
+  <script src="assets/js/config.js?v=20261224" defer></script>
+  <script src="assets/js/main.js?v=20261224" defer></script>
 </head>
 <body>
   <a class="salto" href="#contenido">Saltar al contenido</a>
 
-  <header class="barra">
+  <header class="barra barra--fil">
     <div class="contenedor barra__fila">
-      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio">
-        <img src="assets/img/logo.png" alt="" width="30" height="36">
-        <span>EasyPrint 3D</span>
-      </a>
+      <a class="marca" href="index.html" aria-label="EasyPrint 3D, inicio"><img src="assets/img/logo.png" alt="" width="28" height="33"><span>EasyPrint 3D</span></a>
       <button class="menu-boton" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <ul class="menu" id="menu">
         <li><a href="index.html#materiales">Materiales</a></li>
-        <li><a href="index.html#guia">Prepara tu archivo</a></li>
         <li><a href="index.html#envios">Envíos</a></li>
         <li><a href="pedido.html">Ver mi pedido</a></li>
         <li><a href="cuenta.html">Mi cuenta</a></li>
@@ -39,9 +35,9 @@
   </header>
 
   <main id="contenido">
-    <div class="cotizador-cabeza"><div class="contenedor"><h1>Tus datos</h1><p>Qué guardamos, para qué y cómo lo borras. Aplicamos la Ley 1581 de 2012 de protección de datos.</p></div></div>
+    <div class="cabeza"><div class="contenedor"><h1>Tus datos</h1><p>Qué guardamos, para qué y cómo lo borras. Aplicamos la Ley 1581 de 2012 de protección de datos.</p></div></div>
     <div class="contenedor legal">
-      <h2>Quién responde por ellos</h2>
+      <h2>Quién responde</h2>
       <p>EasyPrint 3D, Bogotá, Colombia. Para cualquier solicitud escríbenos por <a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">Instagram</a>.</p>
       <h2>Qué guardamos</h2>
       <ul>
@@ -61,7 +57,32 @@
 
   <footer class="pie">
     <div class="contenedor">
-      <p class="pie__legal">© <span data-anio>2026</span> EasyPrint3D S.A.S.</p>
+      <div class="pie__grid">
+        <div>
+          <p class="pie__frase">Un solo taller, en Bogotá, donde una persona revisa cada pieza.</p>
+          <a class="boton boton--fil" href="cotizar.html">Cotizar una pieza</a>
+        </div>
+        <div class="pie__enlaces">
+          <ul>
+            <li><a href="index.html#materiales">Materiales</a></li>
+            <li><a href="index.html#guia">Prepara tu archivo</a></li>
+            <li><a href="index.html#envios">Envíos</a></li>
+            <li><a href="index.html#preguntas">Preguntas</a></li>
+          </ul>
+          <ul>
+            <li><a href="pedido.html">Ver mi pedido</a></li>
+            <li><a href="cuenta.html">Mi cuenta</a></li>
+            <li><a href="privacidad.html">Tus datos</a></li>
+            <li><a data-instagram rel="noopener noreferrer" target="_blank" href="https://www.instagram.com/imprimeeasy_3d/">Instagram</a></li>
+            <li><a data-whatsapp rel="noopener noreferrer" target="_blank" href="#" hidden>WhatsApp</a></li>
+          </ul>
+        </div>
+      </div>
+      <svg class="cordon" viewBox="0 0 1200 210" aria-hidden="true" focusable="false"><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text><text x="22" y="164" textLength="1150" lengthAdjust="spacingAndGlyphs">EasyPrint 3D</text></svg>
+      <div class="pie__base">
+        <p>© <span data-anio>2026</span> EasyPrint3D S.A.S.</p>
+        <div class="pie__filamento"><span>Cambia el filamento de la página</span><div class="carretes" data-carretes role="group" aria-label="Color de la página"></div></div>
+      </div>
     </div>
   </footer>
 </body>
